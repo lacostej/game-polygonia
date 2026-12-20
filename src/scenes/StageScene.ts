@@ -85,7 +85,8 @@ export class StageScene extends Phaser.Scene {
     this.controls = new Controls(this);
     this.solids = this.physics.add.staticGroup();
     this.pickups = this.physics.add.staticGroup();
-    this.enemies = this.physics.add.group({ runChildUpdate: false });
+    // The group applies its own defaults to bodies on add, so world-bounds collision is set here.
+    this.enemies = this.physics.add.group({ runChildUpdate: false, collideWorldBounds: true });
     this.shards = this.physics.add.group();
     this.flames = this.physics.add.group({ allowGravity: false });
     this.enemyShots = this.physics.add.group({ allowGravity: false });
@@ -205,7 +206,15 @@ export class StageScene extends Phaser.Scene {
       return;
     }
     this.player.update(this.controls, time);
-    for (const e of this.enemies.getChildren() as Enemy[]) e.update(time, this.player);
+    const fallLimit = this.level.rows * TILE + 100;
+    for (const e of this.enemies.getChildren() as Enemy[]) {
+      if (e.y > fallLimit) {
+        if (e instanceof Boss) e.returnToStart();
+        else e.destroy();
+        continue;
+      }
+      e.update(time, this.player);
+    }
     this.updateStrikes(time);
     this.updateShards(time);
     for (const f of this.flames.getChildren() as Phaser.Physics.Arcade.Image[]) {

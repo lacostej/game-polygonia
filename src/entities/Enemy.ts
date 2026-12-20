@@ -44,8 +44,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private actionAt = 0;
   private lungeUntil = 0;
   private hopNext = true;
-  private readonly baseY: number;
-  private readonly baseX: number;
+  protected readonly baseY: number;
+  protected readonly baseX: number;
 
   constructor(scene: StageScene, x: number, y: number, kind: EnemyKind, corrupted: boolean, texture?: string) {
     super(scene, x, y, texture ?? `enemy-${kind}${corrupted ? '-corrupt' : ''}`);
@@ -213,6 +213,11 @@ export class Boss extends Enemy {
     }
     this.wasAirborne = !this.onGround;
     this.setFlipX(dx > 0);
+  }
+
+  /** Safety net: if the boss ever falls out of the stage, put it back where it started. */
+  returnToStart(): void {
+    this.body.reset(this.baseX, this.baseY);
   }
 
   override hurt(damage: number, fromX: number): void {
