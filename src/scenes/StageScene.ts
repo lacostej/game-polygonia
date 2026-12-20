@@ -1,0 +1,485 @@
+import Phaser from 'phaser';
+import { drawBackground } from '../art';
+import { Controls } from '../controls';
+import { Boss, Enemy, type EnemyKind } from '../entities/Enemy';
+import { PLAYER, Player } from '../entities/Player';
+import { ABILITIES, type AbilityId } from '../logic/abilities';
+import { parseLevel, type ParsedLevel, type SpawnKind, TILE, type TileKind } from '../logic/level';
+import { TRIGON_MEADOWS } from '../levels/trigonMeadows';
+
+type Tile = Phaser.Physics.Arcade.Image & { kind: TileKind; col: number; row: number };
+type Shard = Phaser.Physics.Arcade.Image & { ability: AbilityId; pickupAt: number; expireAt: number };
+
+interface Strike {
+  rect: Phaser.Geom.Rectangle;
+  damage: number;
+  until: number;
+  hit: Set<Enemy>;
+  offsetX: number;
+  offsetY: number;
+  image?: Phaser.GameObjects.Image;
+}
+
+const ENEMY_SPAWNS: Partial<Record<SpawnKind, { kind: EnemyKind; corrupted: boolean }>> = {
+  wobbit: { kind: 'wobbit', corrupted: false },
+  flapgon: { kind: 'flapgon', corrupted: false },
+  shardling: { kind: 'shardling', corrupted: false },
+  blokk: { kind: 'blokk', corrupted: false },
+  flarepent: { kind: 'flarepent', corrupted: false },
+  spikey: { kind: 'spikey', corrupted: false },
+  corruptShardling: { kind: 'shardling', corrupted: true },
+  corruptBlokk: { kind: 'blokk', corrupted: true },
+};
+
+const SHARD_LIFETIME_MS = 6000;
+
+/** One playable stage: builds the map, runs the copy-ability rules and the HUD. */
+export class StageScene extends Phaser.Scene {
+  private level!: ParsedLevel;
+  private controls!: Controls;
+  private player!: Player;
+  private boss: Boss | null = null;
+  private solids!: Phaser.Physics.Arcade.StaticGroup;
+  private grid = new Map<string, Tile>();
+  private enemies!: Phaser.Physics.Arcade.Group;
+  private shards!: Phaser.Physics.Arcade.Group;
+  private flames!: Phaser.Physics.Arcade.Group;
+  private enemyShots!: Phaser.Physics.Arcade.Group;
+  private pickups!: Phaser.Physics.Arcade.StaticGroup;
+  private strikes: Strike[] = [];
+  private particles!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private door!: Phaser.Physics.Arcade.Image;
+  private goalOpen = false;
+  private hedgehogsFreed = 0;
+  private hedgehogsTotal = 0;
+  private finished = false;
+  private hud!: {
+    hp: Phaser.GameObjects.Image[];
+    ability: Phaser.GameObjects.Text;
+    hint: Phaser.GameObjects.Text;
+    hedgehogs: Phaser.GameObjects.Text;
+    bossBar: Phaser.GameObjects.Rectangle;
+    bossBack: Phaser.GameObjects.Rectangle;
+    bossLabel: Phaser.GameObjects.Text;
+  };
+
+  constructor() {
+    super('stage');
+  }
+
+  create(): void {
+    this.grid.clear();
+    this.strikes = [];
+    this.boss = null;
+    this.goalOpen = false;
+    this.finished = false;
+    this.hedgehogsFreed = 0;
+
+    this.level = parseLevel(TRIGON_MEADOWS);
+    const worldW = this.level.cols * TILE;
+    const worldH = this.level.rows * TILE;
+    this.physics.world.setBounds(0, 0, worldW, worldH + 200);
+    this.physics.world.setBoundsCollision(true, true, false, false);
+    drawBackground(this, worldW, worldH);
+
+    this.controls = new Controls(this);
+    this.solids = this.physics.add.staticGroup();
+    this.pickups = this.physics.add.staticGroup();
+    this.enemies = this.physics.add.group({ runChildUpdate: false });
+    this.shards = this.physics.add.group();
+    this.flames = this.physics.add.group({ allowGravity: false });
+    this.enemyShots = this.physics.add.group({ allowGravity: false });
+    this.particles = this.add.particles(0, 0, 'bit', {
+      speed: { min: 80, max: 240 },
+      lifespan: 500,
+      scale: { start: 1.4, end: 0 },
+      rotate: { min: 0, max: 360 },
+      emitting: false,
+    });
+    this.particles.setDepth(30);
+
+    this.buildTiles();
+    this.buildSpawns();
+    this.buildColliders();
+    this.buildHud();
+
+    const cam = this.cameras.main;
+    cam.setBounds(0, 0, worldW, worldH);
+    cam.startFollow(this.player, true, 0.12, 0.12, 0, 40);
+    cam.fadeIn(300);
+  }
+
+  // ---------- Building the stage ----------
+
+  private buildTiles(): void {
+    const isGround = (c: number, r: number) => this.level.tiles.some((t) => t.col === c && t.row === r && t.kind === 'ground');
+    for (const t of this.level.tiles) {
+      const x = t.col * TILE + TILE / 2;
+      let key: string;
+      if (t.kind === 'ground') key = isGround(t.col, t.row - 1) ? 'tile-dirt' : 'tile-grass';
+      else key = `tile-${t.kind}`;
+      const y = t.kind === 'platform' ? t.row * TILE + 7 : t.row * TILE + TILE / 2;
+      const tile = this.solids.create(x, y, key) as Tile;
+      tile.kind = t.kind;
+      tile.col = t.col;
+      tile.row = t.row;
+      if (t.kind === 'platform') {
+        // One-way platform: jump up through it, land on top.
+        tile.body!.checkCollision.down = false;
+        tile.body!.checkCollision.left = false;
+        tile.body!.checkCollision.right = false;
+      }
+      this.grid.set(`${t.col},${t.row}`, tile);
+    }
+  }
+
+  private buildSpawns(): void {
+    const { start, goal } = this.level;
+    this.player = new Player(this, start.col * TILE + TILE / 2, (start.row + 1) * TILE - 22);
+
+    this.door = this.physics.add.staticImage(goal.col * TILE + TILE / 2, (goal.row + 1) * TILE - 32, 'door-locked');
+    this.door.setDepth(4);
+
+    for (const s of this.level.spawns) {
+      const cx = s.col * TILE + TILE / 2;
+      const bottom = (s.row + 1) * TILE;
+      const enemySpawn = ENEMY_SPAWNS[s.kind];
+      if (enemySpawn) {
+        const e = new Enemy(this, cx, bottom - 20, enemySpawn.kind, enemySpawn.corrupted);
+        this.enemies.add(e);
+        if (enemySpawn.kind === 'flapgon') e.body.setAllowGravity(false);
+        if (enemySpawn.kind === 'spikey') e.body.setAllowGravity(false);
+      } else if (s.kind === 'boss') {
+        this.boss = new Boss(this, cx, bottom - 52);
+        this.enemies.add(this.boss);
+      } else if (s.kind === 'food') {
+        const f = this.pickups.create(cx, bottom - 16, 'food') as Phaser.Physics.Arcade.Image;
+        f.setData('kind', 'food').setDepth(5);
+        this.tweens.add({ targets: f, y: f.y - 4, yoyo: true, repeat: -1, duration: 600 });
+      } else if (s.kind === 'hedgehog') {
+        this.hedgehogsTotal = this.level.spawns.filter((x) => x.kind === 'hedgehog').length;
+        const h = this.pickups.create(cx, bottom - 20, 'cage') as Phaser.Physics.Arcade.Image;
+        h.setData('kind', 'hedgehog').setDepth(6);
+        this.add.image(cx, bottom - 16, 'hedgehog').setDepth(5).setName(`hedgehog-${s.col}`);
+        h.setData('hog', `hedgehog-${s.col}`);
+      }
+    }
+  }
+
+  private buildColliders(): void {
+    const p = this.player;
+    this.physics.add.collider(p, this.solids, (_pl, tileObj) => {
+      const tile = tileObj as Tile;
+      if (p.isStone && tile.kind === 'cracked' && tile.y > p.y) this.breakCracked(tile);
+    });
+    this.physics.add.collider(this.enemies, this.solids);
+    this.physics.add.collider(this.shards, this.solids);
+
+    this.physics.add.overlap(p, this.enemies, (_pl, enemyObj) => this.onTouchEnemy(enemyObj as Enemy));
+    this.physics.add.overlap(this.flames, this.enemies, (flame, enemyObj) => {
+      (enemyObj as Enemy).hurt(1, (flame as Phaser.GameObjects.Image).x);
+      flame.destroy();
+    });
+    this.physics.add.overlap(this.flames, this.solids, (flame, tileObj) => {
+      const tile = tileObj as Tile;
+      if (tile.kind === 'wood') this.burnWood(tile);
+      if (tile.kind !== 'platform') flame.destroy();
+    });
+    this.physics.add.overlap(p, this.enemyShots, (_pl, shot) => {
+      if (p.invulnerable) return;
+      p.hurt((shot as Phaser.GameObjects.Image).x);
+      shot.destroy();
+    });
+    this.physics.add.overlap(p, this.shards, (_pl, shardObj) => this.tryAbsorb(shardObj as Shard));
+    this.physics.add.overlap(p, this.pickups, (_pl, obj) => this.onPickup(obj as Phaser.Physics.Arcade.Image));
+    this.physics.add.overlap(p, this.door, () => {
+      if (this.goalOpen && !this.finished) this.stageClear();
+    });
+  }
+
+  // ---------- Per-frame ----------
+
+  update(time: number): void {
+    if (this.finished) {
+      if (this.controls.jumpPressed()) this.scene.start('title');
+      return;
+    }
+    this.player.update(this.controls, time);
+    for (const e of this.enemies.getChildren() as Enemy[]) e.update(time, this.player);
+    this.updateStrikes(time);
+    this.updateShards(time);
+    for (const f of this.flames.getChildren() as Phaser.Physics.Arcade.Image[]) {
+      if (time > (f.getData('dieAt') as number)) f.destroy();
+    }
+    for (const s of this.enemyShots.getChildren() as Phaser.Physics.Arcade.Image[]) {
+      if (time > (s.getData('dieAt') as number)) s.destroy();
+    }
+    if (this.player.y > this.level.rows * TILE + 60 && !this.player.frozen) this.playerDied();
+  }
+
+  private updateStrikes(time: number): void {
+    this.strikes = this.strikes.filter((s) => {
+      if (time > s.until) {
+        s.image?.destroy();
+        return false;
+      }
+      s.rect.x = this.player.x + s.offsetX;
+      s.rect.y = this.player.y + s.offsetY;
+      s.image?.setPosition(s.rect.centerX, s.rect.centerY);
+      for (const e of this.enemies.getChildren() as Enemy[]) {
+        if (s.hit.has(e) || e.dead) continue;
+        if (Phaser.Geom.Intersects.RectangleToRectangle(s.rect, e.getBounds())) {
+          s.hit.add(e);
+          e.hurt(s.damage, this.player.x);
+        }
+      }
+      return true;
+    });
+  }
+
+  private updateShards(time: number): void {
+    for (const s of this.shards.getChildren() as Shard[]) {
+      s.angle += 4;
+      if (time > s.expireAt) {
+        this.burst(s.x, s.y, 6, ABILITIES[s.ability].color);
+        s.destroy();
+      } else if (s.expireAt - time < 2000) {
+        s.setAlpha(Math.floor(time / 100) % 2 ? 0.3 : 1);
+      }
+    }
+  }
+
+  // ---------- Combat ----------
+
+  private onTouchEnemy(e: Enemy): void {
+    const p = this.player;
+    if (e.dead || p.frozen) return;
+    if (p.isStone) {
+      e.hurt(p.body.velocity.y > 100 ? 4 : 2, p.x);
+      return;
+    }
+    const falling = p.body.velocity.y > 50;
+    const fromAbove = p.body.bottom < e.body.top + 14;
+    if (falling && fromAbove && e.stompable) {
+      e.hurt(1, p.x);
+      p.stompBounce();
+    } else {
+      p.hurt(e.x);
+    }
+  }
+
+  spawnStrike(p: Player, kind: 'palm' | 'blade', air: boolean): void {
+    const f = p.facing;
+    let w: number, h: number, offsetX: number, offsetY: number, damage: number;
+    if (kind === 'palm') {
+      w = 30; h = 26; damage = 1;
+      offsetX = f > 0 ? 12 : -42; offsetY = -14;
+    } else if (air) {
+      // Up-slash covers above and in front.
+      w = 56; h = 64; damage = 2;
+      offsetX = f > 0 ? -8 : -48; offsetY = -60;
+    } else {
+      w = 56; h = 44; damage = 2;
+      offsetX = f > 0 ? 8 : -64; offsetY = -24;
+    }
+    const strike: Strike = {
+      rect: new Phaser.Geom.Rectangle(p.x + offsetX, p.y + offsetY, w, h),
+      damage, offsetX, offsetY,
+      until: this.time.now + (kind === 'palm' ? 150 : 180),
+      hit: new Set(),
+    };
+    if (kind === 'blade') {
+      strike.image = this.add.image(0, 0, 'slash').setDepth(25).setFlipX(f < 0).setAngle(air ? -f * 50 : 0);
+    }
+    this.strikes.push(strike);
+  }
+
+  spawnFlame(x: number, y: number, dir: number): void {
+    const flame = this.flames.create(x, y + Phaser.Math.Between(-6, 6), 'flame') as Phaser.Physics.Arcade.Image;
+    flame.setFlipX(dir < 0).setDepth(24).setVelocityX(dir * 420 + this.player.body.velocity.x);
+    flame.setData('dieAt', this.time.now + 280);
+    this.tweens.add({ targets: flame, scale: 1.6, alpha: 0.4, duration: 280 });
+  }
+
+  spawnEnemyShot(texture: string, x: number, y: number, vx: number, lifeMs: number): void {
+    const shot = this.enemyShots.create(x, y, texture) as Phaser.Physics.Arcade.Image;
+    shot.setVelocityX(vx).setFlipX(vx < 0).setDepth(15);
+    shot.setData('dieAt', this.time.now + lifeMs);
+  }
+
+  spawnShard(ability: AbilityId, x: number, y: number, vx: number, vy: number, pickupDelayMs: number): void {
+    const s = this.shards.create(x, y, `shard-${ability}`) as Shard;
+    s.ability = ability;
+    s.pickupAt = this.time.now + pickupDelayMs;
+    s.expireAt = this.time.now + SHARD_LIFETIME_MS;
+    s.setVelocity(vx, vy).setBounce(0.5).setDragX(120).setDepth(18).setCollideWorldBounds(true);
+    s.body!.setSize(22, 22);
+  }
+
+  private tryAbsorb(s: Shard): void {
+    if (this.time.now < s.pickupAt || !this.player.abilities.absorb(s.ability)) return;
+    this.burst(s.x, s.y, 14, ABILITIES[s.ability].color);
+    s.destroy();
+    this.player.refreshLook();
+    this.banner(`${ABILITIES[s.ability].name}!`, ABILITIES[s.ability].color);
+    this.updateHud();
+  }
+
+  onEnemyDefeated(e: Enemy): void {
+    this.burst(e.x, e.y, 16, e.corrupted ? 0xd04bff : 0xffffff);
+    if (e.ability !== 'none') this.spawnShard(e.ability, e.x, e.y - 10, 0, -320, 250);
+    if (e === this.boss) this.onBossDefeated();
+  }
+
+  onBossAwake(): void {
+    this.banner('Corrupted Blokk!', 0xd04bff);
+    this.updateHud();
+  }
+
+  private onBossDefeated(): void {
+    this.cameras.main.shake(400, 0.015);
+    this.goalOpen = true;
+    this.door.setTexture('door-open');
+    this.burst(this.door.x, this.door.y, 20, 0xffca28);
+    this.time.delayedCall(700, () => this.banner('The door is open!', 0xffca28));
+    this.updateHud();
+  }
+
+  // ---------- Level objects ----------
+
+  solidAt(col: number, row: number): boolean {
+    return this.grid.has(`${col},${row}`);
+  }
+
+  private removeTile(tile: Tile): void {
+    this.grid.delete(`${tile.col},${tile.row}`);
+    tile.destroy();
+  }
+
+  /** Fire burns a wooden tile and every wooden tile connected to it. */
+  private burnWood(tile: Tile): void {
+    this.removeConnected(tile, 'wood', 0xff8a3d);
+  }
+
+  /** Stone breaks a cracked tile and every cracked tile connected to it. */
+  private breakCracked(tile: Tile): void {
+    this.removeConnected(tile, 'cracked', 0x9e9e9e);
+    this.cameras.main.shake(100, 0.008);
+  }
+
+  private removeConnected(first: Tile, kind: TileKind, color: number): void {
+    const queue = [first];
+    while (queue.length) {
+      const t = queue.pop()!;
+      if (!t.active) continue;
+      this.burst(t.x, t.y, 8, color);
+      this.removeTile(t);
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = this.grid.get(`${t.col + dc},${t.row + dr}`);
+        if (n && n.kind === kind) queue.push(n);
+      }
+    }
+  }
+
+  private onPickup(obj: Phaser.Physics.Arcade.Image): void {
+    const kind = obj.getData('kind') as string;
+    if (kind === 'food') {
+      if (this.player.hp >= PLAYER.maxHp) return;
+      this.player.heal(2);
+      this.burst(obj.x, obj.y, 8, 0xe53935);
+      obj.destroy();
+    } else if (kind === 'hedgehog') {
+      this.hedgehogsFreed++;
+      const hog = this.children.getByName(obj.getData('hog') as string) as Phaser.GameObjects.Image | null;
+      this.burst(obj.x, obj.y, 14, 0xcfd8dc);
+      obj.destroy();
+      if (hog) this.tweens.add({ targets: hog, y: hog.y - 60, alpha: 0, angle: 360, duration: 900, onComplete: () => hog.destroy() });
+      this.banner('Hedgehog freed!', 0x8d6e63);
+    }
+    this.updateHud();
+  }
+
+  // ---------- Effects, HUD and stage flow ----------
+
+  burst(x: number, y: number, count: number, color: number): void {
+    this.particles.setParticleTint(color);
+    this.particles.explode(count, x, y);
+  }
+
+  private banner(text: string, color: number): void {
+    const t = this.add
+      .text(this.scale.width / 2, 120, text, {
+        fontFamily: 'Arial Black, Arial, sans-serif',
+        fontSize: '40px',
+        color: `#${color.toString(16).padStart(6, '0')}`,
+        stroke: '#1d1b33',
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(110)
+      .setScale(0.5);
+    this.tweens.add({ targets: t, scale: 1, duration: 180, ease: 'Back.Out' });
+    this.tweens.add({ targets: t, alpha: 0, y: 90, delay: 900, duration: 400, onComplete: () => t.destroy() });
+  }
+
+  private buildHud(): void {
+    const style = { fontFamily: 'Arial, sans-serif', fontSize: '18px', color: '#ffffff', stroke: '#1d1b33', strokeThickness: 5 };
+    const hp = Array.from({ length: PLAYER.maxHp }, (_, i) =>
+      this.add.image(24 + i * 22, 24, 'hp').setScrollFactor(0).setDepth(100),
+    );
+    const ability = this.add.text(16, 42, '', { ...style, fontSize: '22px' }).setScrollFactor(0).setDepth(100);
+    const hint = this.add.text(16, 70, '', { ...style, fontSize: '14px' }).setScrollFactor(0).setDepth(100);
+    const hedgehogs = this.add.text(this.scale.width - 16, 16, '', style).setOrigin(1, 0).setScrollFactor(0).setDepth(100);
+    const bx = this.scale.width / 2 - 150;
+    const by = this.scale.height - 34;
+    const bossBack = this.add.rectangle(bx, by, 300, 14, 0x000000, 0.5).setOrigin(0, 0.5).setScrollFactor(0).setDepth(100);
+    const bossBar = this.add.rectangle(bx, by, 300, 14, 0xd04bff).setOrigin(0, 0.5).setScrollFactor(0).setDepth(101);
+    const bossLabel = this.add.text(this.scale.width / 2, by - 22, 'Corrupted Blokk', { ...style, fontSize: '14px' })
+      .setOrigin(0.5).setScrollFactor(0).setDepth(100);
+    this.hud = { hp, ability, hint, hedgehogs, bossBar, bossBack, bossLabel };
+    this.updateHud();
+  }
+
+  updateHud(): void {
+    if (!this.hud) return;
+    this.hud.hp.forEach((img, i) => img.setTexture(i < this.player.hp ? 'hp' : 'hp-empty'));
+    const a = ABILITIES[this.player.abilities.current];
+    this.hud.ability.setText(`Ability: ${a.name}`).setColor(`#${a.color.toString(16).padStart(6, '0')}`);
+    const drop = this.player.abilities.hasAbility ? '   |   K / C: drop' : '';
+    this.hud.hint.setText(`J / X: ${a.hint}${drop}`);
+    this.hud.hedgehogs.setText(`Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}`);
+    const showBoss = !!this.boss && this.boss.awake && !this.boss.dead;
+    for (const o of [this.hud.bossBar, this.hud.bossBack, this.hud.bossLabel]) o.setVisible(showBoss);
+    if (this.boss && showBoss) this.hud.bossBar.width = 300 * Math.max(0, this.boss.hp / Boss.MAX_HP);
+  }
+
+  playerDied(): void {
+    if (this.player.frozen) return;
+    this.player.frozen = true;
+    this.player.setVelocity(0, -400);
+    this.player.body.checkCollision.none = true;
+    this.banner('Ouch! Try again', 0xffffff);
+    this.time.delayedCall(1400, () => this.scene.restart());
+  }
+
+  private stageClear(): void {
+    this.finished = true;
+    this.physics.pause();
+    this.player.frozen = true;
+    const { width, height } = this.scale;
+    this.add.rectangle(0, 0, width, height, 0x1d1b33, 0.75).setOrigin(0).setScrollFactor(0).setDepth(120);
+    const style = { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '48px', color: '#ffca28', align: 'center' };
+    this.add.text(width / 2, height / 2 - 60, 'Stage clear!', style).setOrigin(0.5).setScrollFactor(0).setDepth(121);
+    this.add
+      .text(
+        width / 2,
+        height / 2 + 20,
+        `Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}\n\nPress Space to play again`,
+        { ...style, fontSize: '22px', color: '#ffffff', fontFamily: 'Arial, sans-serif' },
+      )
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(121);
+  }
+}

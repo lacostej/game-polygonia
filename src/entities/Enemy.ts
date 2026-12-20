@@ -1,0 +1,226 @@
+import Phaser from 'phaser';
+import type { AbilityId } from '../logic/abilities';
+import { TILE } from '../logic/level';
+import type { StageScene } from '../scenes/StageScene';
+import type { Player } from './Player';
+
+export type EnemyKind = 'wobbit' | 'flapgon' | 'shardling' | 'blokk' | 'flarepent' | 'spikey';
+type Move = 'walk' | 'fly' | 'lunge' | 'hop' | 'static';
+
+interface EnemyType {
+  hp: number;
+  speed: number;
+  ability: AbilityId;
+  move: Move;
+  /** Hitbox size in pixels. */
+  w: number;
+  h: number;
+  /** Can Kenshya stomp it from above? */
+  stompable: boolean;
+}
+
+export const ENEMY_TYPES: Record<EnemyKind, EnemyType> = {
+  wobbit: { hp: 1, speed: 50, ability: 'none', move: 'walk', w: 26, h: 26, stompable: true },
+  flapgon: { hp: 1, speed: 60, ability: 'none', move: 'fly', w: 26, h: 26, stompable: true },
+  shardling: { hp: 2, speed: 40, ability: 'blade', move: 'lunge', w: 28, h: 26, stompable: true },
+  blokk: { hp: 3, speed: 30, ability: 'stone', move: 'walk', w: 34, h: 34, stompable: true },
+  flarepent: { hp: 2, speed: 0, ability: 'fire', move: 'hop', w: 28, h: 30, stompable: true },
+  spikey: { hp: 2, speed: 0, ability: 'none', move: 'static', w: 26, h: 26, stompable: false },
+};
+
+const HIT_INVULN_MS = 180;
+
+export class Enemy extends Phaser.Physics.Arcade.Sprite {
+  declare body: Phaser.Physics.Arcade.Body;
+  readonly spec: EnemyType;
+  readonly ability: AbilityId;
+  readonly corrupted: boolean;
+  hp: number;
+  dead = false;
+  protected readonly stage: StageScene;
+  protected dir: 1 | -1 = -1;
+  private invulnUntil = 0;
+  protected hitInvulnMs = HIT_INVULN_MS;
+  private actionAt = 0;
+  private lungeUntil = 0;
+  private hopNext = true;
+  private readonly baseY: number;
+  private readonly baseX: number;
+
+  constructor(scene: StageScene, x: number, y: number, kind: EnemyKind, corrupted: boolean, texture?: string) {
+    super(scene, x, y, texture ?? `enemy-${kind}${corrupted ? '-corrupt' : ''}`);
+    this.stage = scene;
+    this.spec = ENEMY_TYPES[kind];
+    this.ability = this.spec.ability;
+    this.corrupted = corrupted;
+    // Corruption makes enemies tougher and faster.
+    this.hp = this.spec.hp + (corrupted ? 1 : 0);
+    this.baseX = x;
+    this.baseY = y;
+    scene.add.existing(this);
+    scene.physics.add.existing(this);
+    this.setDepth(10);
+    this.body.setSize(this.spec.w, this.spec.h);
+    if (this.spec.move === 'fly') this.body.setAllowGravity(false);
+    if (this.spec.move === 'static') this.body.setImmovable(true);
+  }
+
+  get speed(): number {
+    return this.spec.speed * (this.corrupted ? 1.3 : 1);
+  }
+
+  get stompable(): boolean {
+    return this.spec.stompable;
+  }
+
+  get onGround(): boolean {
+    return this.body.blocked.down;
+  }
+
+  update(time: number, player: Player): void {
+    if (this.dead) return;
+    const dx = player.x - this.x;
+    const near = Math.abs(dx) < 520;
+    if (!near && this.spec.move !== 'fly') {
+      this.setVelocityX(0);
+      return;
+    }
+    switch (this.spec.move) {
+      case 'walk':
+        this.walk();
+        break;
+      case 'fly': {
+        this.setVelocityX(this.dir * this.speed);
+        // Sine-wave flight: velocity is the derivative of baseY + 40 * sin(t / 400).
+        const targetY = this.baseY + 40 * Math.sin(time / 400);
+        this.setVelocityY(100 * Math.cos(time / 400) + (targetY - this.y) * 2);
+        if (Math.abs(this.x - this.baseX) > 160) this.dir = this.x > this.baseX ? -1 : 1;
+        break;
+      }
+      case 'lunge': {
+        if (time < this.lungeUntil) break;
+        const facingPlayer = Math.abs(dx) < 200 && Math.abs(player.y - this.y) < 50;
+        if (facingPlayer && time > this.actionAt && this.onGround) {
+          this.dir = dx > 0 ? 1 : -1;
+          this.setVelocityX(this.dir * 380);
+          this.lungeUntil = time + 350;
+          this.actionAt = time + 1400;
+        } else {
+          this.walk();
+        }
+        break;
+      }
+      case 'hop': {
+        this.dir = dx > 0 ? 1 : -1;
+        if (this.onGround) this.setVelocityX(0);
+        if (time > this.actionAt && this.onGround && Math.abs(dx) < 450) {
+          this.actionAt = time + 1500;
+          if (this.hopNext) this.setVelocityY(-380);
+          else this.stage.spawnEnemyShot('enemy-flame', this.x + this.dir * 16, this.y, this.dir * 260, 1400);
+          this.hopNext = !this.hopNext;
+        }
+        break;
+      }
+      case 'static':
+        this.setVelocity(0, 0);
+        break;
+    }
+    this.setFlipX(this.dir > 0);
+  }
+
+  /** Walk and turn around at walls and ledges. */
+  protected walk(): void {
+    if (this.body.blocked.left) this.dir = 1;
+    else if (this.body.blocked.right) this.dir = -1;
+    else if (this.onGround) {
+      const aheadX = this.x + this.dir * (this.spec.w / 2 + 4);
+      const belowRow = Math.floor((this.body.bottom + 4) / TILE);
+      if (!this.stage.solidAt(Math.floor(aheadX / TILE), belowRow)) this.dir = -this.dir as 1 | -1;
+    }
+    this.setVelocityX(this.dir * this.speed);
+  }
+
+  hurt(damage: number, fromX: number): void {
+    const now = this.scene.time.now;
+    if (this.dead || now < this.invulnUntil) return;
+    this.invulnUntil = now + this.hitInvulnMs;
+    this.hp -= damage;
+    this.stage.burst(this.x, this.y, 6, 0xffffff);
+    if (this.hp <= 0) {
+      this.die();
+      return;
+    }
+    this.scene.tweens.add({ targets: this, alpha: 0.3, yoyo: true, duration: 60, repeat: 1 });
+    if (this.spec.move !== 'static' && this.spec.move !== 'fly') {
+      this.setVelocity((this.x < fromX ? -1 : 1) * 150, -150);
+    }
+  }
+
+  protected die(): void {
+    this.dead = true;
+    this.stage.onEnemyDefeated(this);
+    this.destroy();
+  }
+}
+
+/** World 1 mini-boss: a giant corrupted Blokk that hops at Kenshya and sends shockwaves. */
+export class Boss extends Enemy {
+  static readonly MAX_HP = 12;
+  private nextHopAt = 0;
+  private hops = 0;
+  private wasAirborne = false;
+  awake = false;
+
+  constructor(scene: StageScene, x: number, y: number) {
+    super(scene, x, y, 'blokk', true, 'boss');
+    this.hp = Boss.MAX_HP;
+    this.hitInvulnMs = 450;
+    this.body.setSize(88, 98).setOffset(6, 6);
+    this.setDepth(11);
+  }
+
+  override get stompable(): boolean {
+    return true;
+  }
+
+  override update(time: number, player: Player): void {
+    if (this.dead) return;
+    const dx = player.x - this.x;
+    if (!this.awake) {
+      if (Math.abs(dx) < 480) {
+        this.awake = true;
+        this.nextHopAt = time + 800;
+        this.stage.onBossAwake();
+      }
+      return;
+    }
+    if (this.onGround) {
+      if (this.wasAirborne) {
+        this.setVelocityX(0);
+        this.scene.cameras.main.shake(150, 0.01);
+        if (this.hops % 2 === 0) {
+          const y = this.body.bottom - 13;
+          this.stage.spawnEnemyShot('shockwave', this.x - 50, y, -240, 2500);
+          this.stage.spawnEnemyShot('shockwave', this.x + 50, y, 240, 2500);
+        }
+      }
+      if (time > this.nextHopAt) {
+        this.hops++;
+        this.setVelocity(Math.sign(dx) * 170, -620);
+        const angry = this.hp <= Boss.MAX_HP / 2;
+        this.nextHopAt = time + (angry ? 750 : 1150);
+      }
+    }
+    this.wasAirborne = !this.onGround;
+    this.setFlipX(dx > 0);
+  }
+
+  override hurt(damage: number, fromX: number): void {
+    // The boss does not get knocked back; keep its velocity.
+    const vx = this.body.velocity.x;
+    const vy = this.body.velocity.y;
+    super.hurt(damage, fromX);
+    if (!this.dead) this.setVelocity(vx, vy);
+    this.stage.updateHud();
+  }
+}

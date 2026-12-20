@@ -1,0 +1,106 @@
+/** Turns the text maps in levels/ into tiles and spawn points. */
+
+export const TILE = 32;
+
+export type TileKind = 'ground' | 'platform' | 'wood' | 'cracked';
+export type SpawnKind =
+  | 'wobbit'
+  | 'flapgon'
+  | 'shardling'
+  | 'blokk'
+  | 'flarepent'
+  | 'spikey'
+  | 'corruptShardling'
+  | 'corruptBlokk'
+  | 'boss'
+  | 'food'
+  | 'hedgehog';
+
+export const TILE_CHARS: Record<string, TileKind> = {
+  '#': 'ground',
+  '=': 'platform',
+  W: 'wood',
+  C: 'cracked',
+};
+
+export const SPAWN_CHARS: Record<string, SpawnKind> = {
+  w: 'wobbit',
+  f: 'flapgon',
+  s: 'shardling',
+  b: 'blokk',
+  p: 'flarepent',
+  '^': 'spikey',
+  S: 'corruptShardling',
+  B: 'corruptBlokk',
+  M: 'boss',
+  F: 'food',
+  h: 'hedgehog',
+};
+
+export interface Cell {
+  col: number;
+  row: number;
+}
+
+export interface ParsedLevel {
+  cols: number;
+  rows: number;
+  tiles: (Cell & { kind: TileKind })[];
+  spawns: (Cell & { kind: SpawnKind })[];
+  start: Cell;
+  goal: Cell;
+}
+
+export class LevelError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'LevelError';
+  }
+}
+
+/** Place map segments side by side. Every segment must have the same number of rows. */
+export function joinSegments(segments: string[][]): string[] {
+  if (segments.length === 0) throw new LevelError('No segments to join');
+  const rows = segments[0].length;
+  segments.forEach((seg, i) => {
+    if (seg.length !== rows) {
+      throw new LevelError(`Segment ${i} has ${seg.length} rows, expected ${rows}`);
+    }
+  });
+  return Array.from({ length: rows }, (_, r) => segments.map((s) => s[r]).join(''));
+}
+
+export function parseLevel(map: string[]): ParsedLevel {
+  if (map.length === 0) throw new LevelError('Map is empty');
+  const cols = map[0].length;
+  const tiles: ParsedLevel['tiles'] = [];
+  const spawns: ParsedLevel['spawns'] = [];
+  let start: Cell | null = null;
+  let goal: Cell | null = null;
+
+  map.forEach((line, row) => {
+    if (line.length !== cols) {
+      throw new LevelError(`Row ${row} is ${line.length} wide, expected ${cols}`);
+    }
+    [...line].forEach((ch, col) => {
+      if (ch === '.') return;
+      if (ch === 'P') {
+        if (start) throw new LevelError('Map has more than one start (P)');
+        start = { col, row };
+      } else if (ch === 'G') {
+        if (goal) throw new LevelError('Map has more than one goal (G)');
+        goal = { col, row };
+      } else if (TILE_CHARS[ch]) {
+        tiles.push({ col, row, kind: TILE_CHARS[ch] });
+      } else if (SPAWN_CHARS[ch]) {
+        spawns.push({ col, row, kind: SPAWN_CHARS[ch] });
+      } else {
+        throw new LevelError(`Unknown map character "${ch}" at row ${row}, column ${col}`);
+      }
+    });
+  });
+
+  if (!start) throw new LevelError('Map has no start (P)');
+  if (!goal) throw new LevelError('Map has no goal (G)');
+  return { cols, rows: map.length, tiles, spawns, start, goal };
+}
