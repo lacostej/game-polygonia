@@ -133,6 +133,11 @@ class Music {
     }
   }
 
+  /** True once the browser lets sound play (after a click or key press, unless autoplay is allowed). */
+  get audioReady(): boolean {
+    return Tone.getContext().state === 'running';
+  }
+
   get muted(): boolean {
     return Tone.getDestination().mute;
   }

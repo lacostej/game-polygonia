@@ -61,7 +61,9 @@ export class TitleScene extends Phaser.Scene {
       if (started) return;
       started = true;
       music.unlock();
-      this.scene.start('stage', { world, level: 0 });
+      // A new game opens with the story; the secret world select goes straight to a world.
+      if (world === 0 && !this.registry.get('worldSelect')) this.scene.start('intro');
+      else this.scene.start('stage', { world, level: 0 });
     };
     const cheat = new CheatCode('polygonia');
     this.input.keyboard?.once('keydown-SPACE', () => start(0));

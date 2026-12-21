@@ -48,6 +48,7 @@ Every push to `main` builds the game and publishes it with GitHub Pages
 | Drop the current ability | K or C |
 | Music on/off | M |
 | Pause menu (Esc again to resume, Enter or Q to quit to the title) | Esc |
+| Next panel / skip the opening story | Space / Esc |
 | Pick a world on the title screen (first type the secret word `polygonia` there; off by default) | 1 to 4 |
 
 ## Project structure
@@ -57,7 +58,9 @@ index.html              page shell
 src/main.ts             Phaser game config
 src/art.ts              builds every texture from polygons at start-up (no image files)
 src/controls.ts         keyboard mapping
+src/scenes/BootScene    "click or press any key" screen, shown only while the browser blocks sound
 src/scenes/TitleScene   title screen with the nonagon planet
+src/scenes/IntroScene   the opening story in animated panels (Space: next, Esc: skip)
 src/scenes/StageScene   the stage: tiles, spawns, combat, abilities, HUD, win and lose
 src/entities/Player     Kenshya: movement, floating hands and feet
 src/entities/Enemy      enemy types, behaviours and the five bosses

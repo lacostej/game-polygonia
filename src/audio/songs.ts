@@ -3,7 +3,9 @@
  * and drum patterns of 16 steps per bar. '.' is a rest. Kept free of Tone.js so it can be tested.
  */
 
-export type SongId = 'title' | 'meadows' | 'graveyard' | 'dusk' | 'shadow' | 'boss' | 'final';
+export type SongId =
+  | 'introCalm' | 'introDark' | 'introSad' | 'introTense' | 'introMagic' | 'introHero'
+  | 'title' | 'meadows' | 'graveyard' | 'dusk' | 'shadow' | 'boss' | 'final';
 
 /** Which instruments play a song (see music.ts). */
 export type KitId = 'celestial' | 'piano' | 'musicbox' | 'warm' | 'shadow' | 'boss';
@@ -262,7 +264,61 @@ export const TITLE_SONG: Song = {
   },
 };
 
+
+/** Opening story: one short piece per mood, from calm wonder to danger, sadness, magic and courage. */
+export const INTRO_SONGS: Record<'introCalm' | 'introDark' | 'introSad' | 'introTense' | 'introMagic' | 'introHero', Song> = {
+  introCalm: {
+    bpm: 80,
+    kit: 'celestial',
+    chords: [C, F, Am, ['G3', 'B3', 'D4']],
+    bass: ['C2 . G2 . C3 . G2 .', 'F1 . C2 . F2 . C2 .', 'A1 . E2 . A2 . E2 .', 'G1 . D2 . G2 . D2 .'],
+    lead: ['E5 . G5 . C6 . . .', 'A5 . . G5 F5 . C5 .', 'E5 . A5 . C6 . B5 A5', 'G5 . . . D5 . . .'],
+    drums: { kick: 'x...............', snare: '................', hat: '........x.......' },
+  },
+  introDark: {
+    bpm: 70,
+    kit: 'shadow',
+    chords: [['C4', 'D#4', 'G4'], ['G#3', 'C4', 'D#4'], ['F3', 'G#3', 'C4'], ['G3', 'B3', 'D4']],
+    bass: ['C2 . . . . . . .', 'G#1 . . . . . . .', 'F1 . . . . . . .', 'G1 . . . B1 . . .'],
+    lead: ['G4 . . . G4 . G#4 .', 'D#5 . . . C5 . . .', 'C5 . . . G#4 . F4 .', 'G4 . . . B4 . D5 .'],
+    drums: { kick: 'x.......x.......', snare: '................', hat: '................' },
+  },
+  introSad: {
+    bpm: 76,
+    kit: 'musicbox',
+    chords: [Am, F, C, E],
+    bass: ['A1 . E2 . A2 . E2 .', 'F1 . C2 . F2 . C2 .', 'C2 . G2 . C3 . G2 .', 'E1 . B1 . E2 . G#1 .'],
+    lead: ['E5 . . D5 C5 . A4 .', 'A4 . C5 . F5 . E5 .', 'E5 . . D5 C5 . G4 .', 'G#4 . B4 . E5 . . .'],
+    drums: { kick: 'x.......x.......', snare: '................', hat: '....x.......x...' },
+  },
+  introTense: {
+    bpm: 140,
+    kit: 'boss',
+    chords: [Dm, ['A#3', 'D4', 'F4'], C, ['A3', 'C#4', 'E4']],
+    bass: ['D1 D1 D2 D1 D1 D2 D1 D1', 'A#1 A#1 A#2 A#1 A#1 A#2 A#1 A#1', 'C2 C2 C3 C2 C2 C3 C2 C2', 'A1 A1 A2 A1 A1 A2 C#2 E2'],
+    lead: ['D5 . . D5 F5 . . A5', 'A#5 . A5 . F5 . D5 .', 'C5 . E5 . G5 . C6 .', 'A5 . G5 . E5 . C#5 .'],
+    drums: { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' },
+  },
+  introMagic: {
+    bpm: 96,
+    kit: 'celestial',
+    chords: [C, ['E3', 'G3', 'B3'], F, ['G3', 'B3', 'D4']],
+    bass: ['C2 . . . G2 . . .', 'E1 . . . B1 . . .', 'F1 . . . C2 . . .', 'G1 . . . D2 . . .'],
+    lead: ['C5 E5 G5 C6 E6 C6 G5 E5', 'B4 E5 G5 B5 E6 B5 G5 E5', 'A4 C5 F5 A5 C6 A5 F5 C5', 'B4 D5 G5 B5 D6 B5 G5 D5'],
+    drums: { kick: 'x...............', snare: '................', hat: '..x...x...x...x.' },
+  },
+  introHero: {
+    bpm: 120,
+    kit: 'piano',
+    chords: [C, ['G3', 'B3', 'D4'], Am, F],
+    bass: ['C2 . C2 G2 C3 . G2 .', 'G1 . G1 D2 G2 . D2 .', 'A1 . A1 E2 A2 . E2 .', 'F1 . F1 C2 G1 . G1 .'],
+    lead: ['C5 . E5 G5 C6 . . G5', 'B5 . . A5 G5 . D5 .', 'C6 . B5 A5 E5 . A5 .', 'F5 . A5 . G5 . . .'],
+    drums: { kick: 'x.......x.x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' },
+  },
+};
+
 export const SONGS: Record<SongId, Song> = {
+  ...INTRO_SONGS,
   title: TITLE_SONG,
   meadows: STAGE_SONG,
   graveyard: GRAVEYARD_SONG,

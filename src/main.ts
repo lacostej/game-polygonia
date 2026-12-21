@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { music } from './audio/music';
+import { BootScene } from './scenes/BootScene';
+import { IntroScene } from './scenes/IntroScene';
 import { StageScene } from './scenes/StageScene';
 import { TitleScene } from './scenes/TitleScene';
 
@@ -14,7 +16,7 @@ const game = new Phaser.Game({
     default: 'arcade',
     arcade: { gravity: { x: 0, y: 1400 }, debug: false },
   },
-  scene: [TitleScene, StageScene],
+  scene: [BootScene, TitleScene, IntroScene, StageScene],
 });
 
 // Exposed so automated play tests can inspect the running game and its music.

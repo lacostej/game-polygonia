@@ -23,6 +23,9 @@
 - **Bosses** extend `BossBase` (wake within 480 px, health bar, no knock-back, no freezing). Floating limbs
   and Pentragon's pentagon chain are plain images synced each frame. Call `afterAdd()` after adding a boss to
   the enemy group (the group resets body settings).
+- **Boot and intro:** `BootScene` asks for a click or key only if the browser still blocks audio, so the
+  title music starts at once. A new game (Space on the title) plays `IntroScene`: story panels drawn per
+  frame, each with its own mood song (`INTRO_SONGS` in `songs.ts`); Space goes on, Esc or Enter skips.
 - **Title screen:** plays its own song (`title`, starts on the first key press if the browser locked audio).
   World select (keys 1 to 4) is off until the cheat code `polygonia` is typed (Jerome); it lasts until reload.
 - **Ending:** `src/logic/progress.ts` keeps the best hedgehog count per level (registry + localStorage).
