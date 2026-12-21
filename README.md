@@ -23,6 +23,11 @@ npm run build      # production build into dist/
 npm run preview    # serve dist/
 ```
 
+## Play online
+
+Every push to `main` builds the game and publishes it with GitHub Pages
+(`.github/workflows/deploy.yml`): https://lacostej.github.io/game-polygonia/
+
 ## Controls
 
 | Action | Keys |
