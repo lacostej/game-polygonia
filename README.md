@@ -2,8 +2,8 @@
 
 A 2D platformer where everything is made of flat polygons (3 to 8 sides). Kenshya copies the powers
 of defeated enemies to stop Daltorko, who wants to turn the world round.
-This repository holds the **web prototype**: one stage (World 1, Trigon Meadows) with three copy abilities
-and a mini-boss. The full game is planned in Godot later.
+This repository holds the **web prototype**: World 1 (Trigon Meadows), three short levels and Triangulo's
+arena, with three copy abilities (Warrior, Stone, Fire) and 2 to 3 hedgehogs to free per level. The full game is planned in Godot later.
 
 Design document: https://claude.ai/artifact/LFhmqKoK8HuQhG2WJb4qFr
 
@@ -50,6 +50,7 @@ tests/                  Vitest unit tests for src/logic and the level maps
 
 ## Editing the level
 
-Open `src/levels/trigonMeadows.ts`. The stage is built from 30-column segments placed side by side.
+Open `src/levels/world1.ts`. Each level is built from 30-column segments placed side by side;
+`WORLD_1` lists the levels in play order.
 Change characters to move platforms, enemies and pickups; the legend is at the top of the file.
-`npm test` checks that every row has the same width and that the map has one start and one goal.
+`npm test` checks every map: equal row widths, one start, one goal, 2 or 3 hedgehogs, and the boss only in the last level.

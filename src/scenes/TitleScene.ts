@@ -34,7 +34,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         width / 2,
         445,
-        'World 1 - Trigon Meadows\n\nArrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability',
+        'World 1 - Trigon Meadows (3 levels + Triangulo)\n\nArrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability',
         body,
       )
       .setOrigin(0.5);

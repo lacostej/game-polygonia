@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { regularPolygon, starPolygon } from '../src/logic/polygon';
 import { AbilityState } from '../src/logic/abilities';
 import { joinSegments, LevelError, parseLevel } from '../src/logic/level';
-import { TRIGON_MEADOWS } from '../src/levels/trigonMeadows';
+import { WORLD_1 } from '../src/levels/world1';
 
 describe('regularPolygon', () => {
   it('returns one point per side, all at the given radius', () => {
@@ -99,21 +99,25 @@ describe('joinSegments', () => {
   });
 });
 
-describe('Trigon Meadows map', () => {
-  const lvl = parseLevel(TRIGON_MEADOWS);
+describe('World 1 levels', () => {
+  const levels = WORLD_1.map((l) => ({ name: l.name, lvl: parseLevel(l.map) }));
+  const count = (lvl: ReturnType<typeof parseLevel>, kind: string) => lvl.spawns.filter((s) => s.kind === kind).length;
 
-  it('is 17 rows tall and 210 columns wide', () => {
+  it('has three levels before the boss level', () => {
+    expect(levels).toHaveLength(4);
+    levels.slice(0, 3).forEach(({ lvl }) => expect(count(lvl, 'boss')).toBe(0));
+    expect(count(levels[3].lvl, 'boss')).toBe(1);
+  });
+
+  it.each(WORLD_1.map((l) => l.name))('%s is 17 rows tall and has 2 or 3 hedgehogs', (name) => {
+    const { lvl } = levels.find((l) => l.name === name)!;
     expect(lvl.rows).toBe(17);
-    expect(lvl.cols).toBe(210);
+    expect(count(lvl, 'hedgehog')).toBeGreaterThanOrEqual(2);
+    expect(count(lvl, 'hedgehog')).toBeLessThanOrEqual(3);
   });
 
-  it('has one boss and two hedgehogs', () => {
-    expect(lvl.spawns.filter((s) => s.kind === 'boss')).toHaveLength(1);
-    expect(lvl.spawns.filter((s) => s.kind === 'hedgehog')).toHaveLength(2);
-  });
-
-  it('has each ability enemy at least once', () => {
-    const kinds = new Set(lvl.spawns.map((s) => s.kind));
+  it('offers each ability enemy somewhere in the world', () => {
+    const kinds = new Set(levels.flatMap(({ lvl }) => lvl.spawns.map((s) => s.kind)));
     for (const k of ['bing', 'roc', 'braise'] as const) expect(kinds.has(k)).toBe(true);
   });
 });

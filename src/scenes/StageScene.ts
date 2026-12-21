@@ -5,7 +5,7 @@ import { Boss, Enemy, type EnemyKind } from '../entities/Enemy';
 import { PLAYER, Player } from '../entities/Player';
 import { ABILITIES, type AbilityId } from '../logic/abilities';
 import { parseLevel, type ParsedLevel, type SpawnKind, TILE, type TileKind } from '../logic/level';
-import { TRIGON_MEADOWS } from '../levels/trigonMeadows';
+import { WORLD_1 } from '../levels/world1';
 
 type Tile = Phaser.Physics.Arcade.Image & { kind: TileKind; col: number; row: number };
 type Shard = Phaser.Physics.Arcade.Image & { ability: AbilityId; pickupAt: number; expireAt: number };
@@ -32,6 +32,12 @@ const ENEMY_SPAWNS: Partial<Record<SpawnKind, { kind: EnemyKind; corrupted: bool
 };
 
 const SHARD_LIFETIME_MS = 6000;
+
+/** What a stage starts with: which level, and the ability carried over from the last one. */
+export interface StageData {
+  level?: number;
+  ability?: AbilityId;
+}
 
 /** One playable stage: builds the map, runs the copy-ability rules and the HUD. */
 export class StageScene extends Phaser.Scene {
@@ -63,8 +69,16 @@ export class StageScene extends Phaser.Scene {
     bossLabel: Phaser.GameObjects.Text;
   };
 
+  private levelIndex = 0;
+  private startAbility: AbilityId = 'none';
+
   constructor() {
     super('stage');
+  }
+
+  init(data: StageData): void {
+    this.levelIndex = Math.min(Math.max(data.level ?? 0, 0), WORLD_1.length - 1);
+    this.startAbility = data.ability ?? 'none';
   }
 
   create(): void {
@@ -75,7 +89,8 @@ export class StageScene extends Phaser.Scene {
     this.finished = false;
     this.hedgehogsFreed = 0;
 
-    this.level = parseLevel(TRIGON_MEADOWS);
+    this.level = parseLevel(WORLD_1[this.levelIndex].map);
+    this.hedgehogsTotal = this.level.spawns.filter((x) => x.kind === 'hedgehog').length;
     const worldW = this.level.cols * TILE;
     const worldH = this.level.rows * TILE;
     this.physics.world.setBounds(0, 0, worldW, worldH + 200);
@@ -108,6 +123,7 @@ export class StageScene extends Phaser.Scene {
     cam.setBounds(0, 0, worldW, worldH);
     cam.startFollow(this.player, true, 0.12, 0.12, 0, 40);
     cam.fadeIn(300);
+    this.banner(`1-${this.levelIndex + 1}  ${WORLD_1[this.levelIndex].name}`, 0xffffff);
   }
 
   // ---------- Building the stage ----------
@@ -138,8 +154,12 @@ export class StageScene extends Phaser.Scene {
     const { start, goal } = this.level;
     this.player = new Player(this, start.col * TILE + TILE / 2, (start.row + 1) * TILE - 22);
 
-    this.door = this.physics.add.staticImage(goal.col * TILE + TILE / 2, (goal.row + 1) * TILE - 32, 'door-locked');
+    // The door is open unless the level has a boss to beat first.
+    this.goalOpen = !this.level.spawns.some((s) => s.kind === 'boss');
+    const doorKey = this.goalOpen ? 'door-open' : 'door-locked';
+    this.door = this.physics.add.staticImage(goal.col * TILE + TILE / 2, (goal.row + 1) * TILE - 32, doorKey);
     this.door.setDepth(4);
+    if (this.player.abilities.absorb(this.startAbility)) this.player.refreshLook();
 
     for (const s of this.level.spawns) {
       const cx = s.col * TILE + TILE / 2;
@@ -158,7 +178,6 @@ export class StageScene extends Phaser.Scene {
         f.setData('kind', 'food').setDepth(5);
         this.tweens.add({ targets: f, y: f.y - 4, yoyo: true, repeat: -1, duration: 600 });
       } else if (s.kind === 'hedgehog') {
-        this.hedgehogsTotal = this.level.spawns.filter((x) => x.kind === 'hedgehog').length;
         const h = this.pickups.create(cx, bottom - 20, 'cage') as Phaser.Physics.Arcade.Image;
         h.setData('kind', 'hedgehog').setDepth(6);
         this.add.image(cx, bottom - 16, 'hedgehog').setDepth(5).setName(`hedgehog-${s.col}`);
@@ -202,7 +221,11 @@ export class StageScene extends Phaser.Scene {
 
   update(time: number): void {
     if (this.finished) {
-      if (this.controls.jumpPressed()) this.scene.start('title');
+      if (this.controls.jumpPressed()) {
+        const next = this.levelIndex + 1;
+        if (next < WORLD_1.length) this.scene.restart({ level: next, ability: this.player.abilities.current });
+        else this.scene.start('title');
+      }
       return;
     }
     this.player.update(this.controls, time);
@@ -468,7 +491,7 @@ export class StageScene extends Phaser.Scene {
     this.player.setVelocity(0, -400);
     this.player.body.checkCollision.none = true;
     this.banner('Ouch! Try again', 0xffffff);
-    this.time.delayedCall(1400, () => this.scene.restart());
+    this.time.delayedCall(1400, () => this.scene.restart({ level: this.levelIndex }));
   }
 
   private stageClear(): void {
@@ -478,12 +501,13 @@ export class StageScene extends Phaser.Scene {
     const { width, height } = this.scale;
     this.add.rectangle(0, 0, width, height, 0x1d1b33, 0.75).setOrigin(0).setScrollFactor(0).setDepth(120);
     const style = { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '48px', color: '#ffca28', align: 'center' };
-    this.add.text(width / 2, height / 2 - 60, 'Stage clear!', style).setOrigin(0.5).setScrollFactor(0).setDepth(121);
+    const last = this.levelIndex === WORLD_1.length - 1;
+    this.add.text(width / 2, height / 2 - 60, last ? 'World 1 clear!' : 'Level clear!', style).setOrigin(0.5).setScrollFactor(0).setDepth(121);
     this.add
       .text(
         width / 2,
         height / 2 + 20,
-        `Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}\n\nPress Space to play again`,
+        `Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}\n\n${last ? 'Press Space to go back to the title' : 'Press Space for the next level'}`,
         { ...style, fontSize: '22px', color: '#ffffff', fontFamily: 'Arial, sans-serif' },
       )
       .setOrigin(0.5)

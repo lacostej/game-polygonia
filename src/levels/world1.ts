@@ -1,0 +1,237 @@
+/**
+ * World 1: Trigon Meadows. Three short levels, then Triangulo's arena.
+ * Each segment is 30 columns x 17 rows; one character = one 32px tile.
+ * Legend: # ground   = platform   W wood (burn with Fire)   C cracked (break with Stone)
+ *         P start    D goal door  F food   h caged hedgehog
+ *         w Wobbit   f Flapgon    g Bing (Warrior)   r Roc (Stone)   e Braise (Fire)
+ *         ^ Spikey   G corrupted Bing   R corrupted Roc   M boss (Triangulo)
+ * Creature designs and names are Maxime's.
+ */
+import { joinSegments } from '../logic/level';
+
+export interface LevelDef {
+  name: string;
+  map: string[];
+}
+
+const SKY = '..............................';
+const GROUND = '##############################';
+
+/** Start: learn to run, jump and strike. */
+const start = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '....................F.........',
+  '..................====........',
+  SKY,
+  SKY,
+  '...P...........w..............',
+  GROUND, GROUND, GROUND,
+];
+
+/** A pit and the first Bing. */
+const pit = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '......f.......................',
+  '..........====................',
+  SKY,
+  SKY,
+  '...................g..........',
+  '#######....###################',
+  '#######....###################',
+  '#######....###################',
+];
+
+/** Braise spits fire. */
+const fire = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '.....................===......',
+  SKY,
+  SKY,
+  '..............======..........',
+  SKY,
+  '......e..................w....',
+  GROUND, GROUND, GROUND,
+];
+
+/** A hedgehog locked behind a wooden wall: needs Fire. */
+const woodAlcove = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '..........f...................',
+  SKY,
+  SKY,
+  '..................###########.',
+  '..................W.........#.',
+  '..................W.........#.',
+  '......w...........W..F..h...#.',
+  GROUND, GROUND, GROUND,
+];
+
+/** Roc, then a hedgehog under a cracked floor: needs Stone. */
+const crackedFloor = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '...................w..........',
+  '........#####CCC#######.......',
+  '........##.........####.......',
+  '....r...##..F...h..####.......',
+  GROUND, GROUND, GROUND,
+];
+
+/** Corrupted enemies and spikes. */
+const corrupted = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '............F.................',
+  '..........====....==..........',
+  SKY,
+  SKY,
+  '....G.....^^......^.......R...',
+  GROUND, GROUND, GROUND,
+];
+
+/** End of level 1: a last Wobbit and the goal door. */
+const end1 = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '.......==.....................',
+  SKY,
+  SKY,
+  '...........w.............D....',
+  GROUND, GROUND, GROUND,
+];
+
+// ---------- Level 2: Rocky Steps ----------
+
+/** Start: a Roc to copy Stone from. */
+const stepsStart = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '...................===........',
+  SKY,
+  '..........F...................',
+  '...P.............r............',
+  GROUND, GROUND, GROUND,
+];
+
+/** Steps up, and a hedgehog on a high platform: float to reach it. */
+const highHedgehog = [
+  SKY, SKY, SKY, SKY, SKY,
+  '..................h...........',
+  '.................====.........',
+  SKY, SKY, SKY, SKY,
+  '......................########',
+  '................##############',
+  '..w.......####################',
+  GROUND, GROUND, GROUND,
+];
+
+/** Braise, and a hedgehog shut in behind wood: needs Fire. */
+const woodBox = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '...................##########.',
+  '########...........W........#.',
+  '########...........W........#.',
+  '########.....e.....W.....h..#.',
+  GROUND, GROUND, GROUND,
+];
+
+/** A Roc, and a hedgehog under a cracked floor: needs Stone. */
+const crackedRoom = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '.....................f........',
+  '........######CCCC######......',
+  '........###..........###......',
+  '...r....###...F..h...###......',
+  GROUND, GROUND, GROUND,
+];
+
+const end2 = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '..........w...............D...',
+  GROUND, GROUND, GROUND,
+];
+
+// ---------- Level 3: Spiky Pass ----------
+
+/** Start: a Bing to copy Warrior from. */
+const passStart = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '..............====............',
+  SKY,
+  SKY,
+  '..P.......g...................',
+  GROUND, GROUND, GROUND,
+];
+
+/** A wide pit with a hedgehog on a platform above it. */
+const pitHedgehog = [
+  SKY, SKY, SKY, SKY, SKY, SKY,
+  '.......h......................',
+  '......===.....................',
+  SKY,
+  '......f.............f.........',
+  SKY,
+  '...........===................',
+  SKY,
+  '.....................^^.......',
+  '#####.....####################',
+  '#####.....####################',
+  '#####.....####################',
+];
+
+/** Corrupted enemies, spikes, and Braise. */
+const gauntlet = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '...........F..................',
+  '..........===.....===.........',
+  SKY,
+  SKY,
+  '....G....e.^......R......^....',
+  GROUND, GROUND, GROUND,
+];
+
+/** A hedgehog in a wooden box (Fire), and a Roc for what comes next. */
+const woodCrate = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '........f.................f...',
+  SKY, SKY,
+  '..............WWW.............',
+  '..............WhW.............',
+  '..............WWW.......r.....',
+  GROUND, GROUND, GROUND,
+];
+
+/** A hedgehog under a cracked floor (Stone), then the goal door. */
+const passEnd = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '....######CCC######...........',
+  '....###.........###...........',
+  '.w..###..h..F...###......D....',
+  GROUND, GROUND, GROUND,
+];
+
+// ---------- Level 4: Triangulo ----------
+
+/** Pick an ability before the fight. Two hedgehogs wait on high platforms. */
+const bossApproach = [
+  SKY, SKY, SKY, SKY, SKY, SKY,
+  '.....................h........',
+  '....................===.......',
+  SKY, SKY, SKY, SKY, SKY,
+  '..P....g.......e........r.....',
+  GROUND, GROUND, GROUND,
+];
+
+/** Boss arena: Triangulo. The goal door opens when the boss is beaten. */
+const arena = [
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '....h.........................',
+  '...==....................==...',
+  SKY,
+  '..................M...........',
+  '...........................D..',
+  GROUND, GROUND, GROUND,
+];
+
+export const WORLD_1: LevelDef[] = [
+  { name: 'Trigon Meadows', map: joinSegments([start, pit, fire, woodAlcove, crackedFloor, corrupted, end1]) },
+  { name: 'Rocky Steps', map: joinSegments([stepsStart, highHedgehog, woodBox, crackedRoom, end2]) },
+  { name: 'Spiky Pass', map: joinSegments([passStart, pitHedgehog, gauntlet, woodCrate, passEnd]) },
+  { name: "Triangulo's Arena", map: joinSegments([bossApproach, arena]) },
+];
