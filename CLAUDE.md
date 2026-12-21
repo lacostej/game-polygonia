@@ -17,6 +17,14 @@
   them with Tone.js synths. Jerome asked for no 8-bit sound and a faster song for boss fights. Browsers need a
   key press before audio starts, so the title screen calls `music.unlock()`.
 - One scene runs the stage and its HUD (`StageScene`); the title scene builds the textures once.
+- **Worlds** (`src/levels/index.ts`): each has a theme (tiles and background in `art.ts`, `THEMES`/`SKIES`),
+  a song and 4 levels; the last one names its boss (`LevelDef.boss`). The dark world draws a `darkness`
+  overlay with an octagon of light that follows Kenshya; bosses and enemy shots are drawn above it.
+- **Bosses** extend `BossBase` (wake within 480 px, health bar, no knock-back, no freezing). Floating limbs
+  and Pentragon's pentagon chain are plain images synced each frame. Call `afterAdd()` after adding a boss to
+  the enemy group (the group resets body settings).
+- **Ending:** `src/logic/progress.ts` keeps the best hedgehog count per level (registry + localStorage).
+  The final level spawns Tokiro the armadillo if every hedgehog before it was freed, else Daltorko.
 
 ## Conventions
 
@@ -36,7 +44,8 @@
 
 ## Known issues and technical debt
 
-- No sound effects, no touch controls, no save.
+- No sound effects, no touch controls. Only hedgehog progress is saved, not the current level.
 - Enemies only act within about 520 px of Kenshya.
-- Enemy shots pass through walls.
+- Straight enemy shots (Braise, Feuillou, shockwaves) pass through walls; aimed boss shots stop at walls.
+- Bosses' contact damage uses the main sprite only (Pentragon's body chain and boss hands are harmless).
 - Bundle is about 1.85 MB (Phaser and Tone.js); fine for a prototype.

@@ -2,8 +2,18 @@
 
 A 2D platformer where everything is made of flat polygons (3 to 8 sides). Kenshya copies the powers
 of defeated enemies to stop Daltorko, who wants to turn the world round.
-This repository holds the **web prototype**: World 1 (Trigon Meadows), three short levels and Triangulo's
-arena, with seven copy abilities (Warrior, Stone, Fire, Ice, Spark, Tornado, Leaf), music and 2 to 3 hedgehogs to free per level. The full game is planned in Godot later.
+This repository holds the **web prototype**: four worlds of three short levels and a boss each, with seven
+copy abilities (Warrior, Stone, Fire, Ice, Spark, Tornado, Leaf), a song per world, and 2 to 3 hedgehogs to
+free per level. The full game is planned in Godot later.
+
+| World | Look | Boss |
+| --- | --- | --- |
+| 1 Trigon Meadows | sunrise | Triangulo |
+| 2 Bone Hollow | graveyard by day | Skelocto |
+| 3 Dragon Dusk | sunset | Pentragon, the dragon |
+| 4 Shadow Realm | very dark, light only around Kenshya | Daltorko, or Tokiro the armadillo if every hedgehog was freed |
+
+Hedgehog progress is saved in the browser (`localStorage`).
 
 Design document: https://claude.ai/artifact/LFhmqKoK8HuQhG2WJb4qFr
 
@@ -37,6 +47,7 @@ Every push to `main` builds the game and publishes it with GitHub Pages
 | Attack / use ability (hold for Stone and Fire) | J or X |
 | Drop the current ability | K or C |
 | Music on/off | M |
+| Pick a world on the title screen | 1 to 4 |
 
 ## Project structure
 
@@ -48,16 +59,17 @@ src/controls.ts         keyboard mapping
 src/scenes/TitleScene   title screen with the nonagon planet
 src/scenes/StageScene   the stage: tiles, spawns, combat, abilities, HUD, win and lose
 src/entities/Player     Kenshya: movement, floating hands and feet
-src/entities/Enemy      enemy types, behaviours and the mini-boss
-src/logic/              pure TypeScript (no Phaser): polygons, ability rules, level parser
-src/levels/             text maps, one character per 32 px tile (legend at the top of each file)
+src/entities/Enemy      enemy types, behaviours and the five bosses
+src/logic/              pure TypeScript (no Phaser): polygons, ability rules, level parser, hedgehog progress
+src/audio/              songs as note data (songs.ts) and the Tone.js player (music.ts)
+src/levels/             text maps (world1.ts to world4.ts, legend in world1.ts); index.ts lists the worlds
 tests/                  Vitest unit tests for src/logic and the level maps
 ```
 
-## Editing the level
+## Editing the levels
 
-Open `src/audio/              songs as note data (songs.ts) and the Tone.js player (music.ts)
-src/levels/world1.ts`. Each level is built from 30-column segments placed side by side;
-`WORLD_1` lists the levels in play order.
-Change characters to move platforms, enemies and pickups; the legend is at the top of the file.
-`npm test` checks every map: equal row widths, one start, one goal, 2 or 3 hedgehogs, and the boss only in the last level.
+Open `src/levels/world1.ts` to `world4.ts`. Each level is built from 30-column segments placed side by side;
+`WORLD_1` to `WORLD_4` list the levels in play order. Change characters to move platforms, enemies and
+pickups; the legend is at the top of `world1.ts`.
+`npm test` checks every map: equal row widths, one start, one goal, 2 or 3 hedgehogs (none in the final
+battle), the boss only in the last level, and a Braise before wood and a Roc before cracked floors.
