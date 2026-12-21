@@ -10,10 +10,6 @@ type Ctx = CanvasRenderingContext2D;
 
 const OUTLINE = '#1d1b33';
 
-function hex(color: number): string {
-  return `#${color.toString(16).padStart(6, '0')}`;
-}
-
 function poly(ctx: Ctx, pts: Point[], fill: string, outline: string | null = OUTLINE, lineWidth = 2): void {
   ctx.beginPath();
   pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
@@ -33,15 +29,33 @@ function rect(ctx: Ctx, x: number, y: number, w: number, h: number, fill: string
   ctx.fillRect(x, y, w, h);
 }
 
-/** The corruption mark: a circle, the only round thing allowed. */
-function corruptionCircle(ctx: Ctx, x: number, y: number, r: number): void {
+/** Corruption turns a creature's main shape into a circle, with Daltorko's purple glow. */
+function corruptedBody(ctx: Ctx, x: number, y: number, r: number, fill: string): void {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = '#2a0f3d';
+  ctx.fillStyle = fill;
   ctx.fill();
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 3;
   ctx.strokeStyle = '#d04bff';
   ctx.stroke();
+}
+
+/** Ability symbol used on Kenshya's crest and on shards: shield, rock or flame. */
+function abilityIcon(ctx: Ctx, id: AbilityId, cx: number, cy: number, s: number): void {
+  const at = (pts: [number, number][]) => pts.map(([x, y]) => ({ x: cx + x * s, y: cy + y * s }));
+  if (id === 'warrior') {
+    // Bing's shield: red rim, blue centre.
+    poly(ctx, at([[-1, -1], [1, -1], [1, 0.2], [0, 1.1], [-1, 0.2]]), '#c62828');
+    poly(ctx, at([[-0.6, -0.65], [0.6, -0.65], [0.6, 0.1], [0, 0.65], [-0.6, 0.1]]), '#1e88e5', null);
+  } else if (id === 'stone') {
+    // Roc: an uneven grey rock.
+    poly(ctx, at([[-1, 0.8], [-1, -0.1], [-0.4, -0.9], [0.5, -0.8], [1, 0], [0.9, 0.8]]), '#9e9e9e');
+    poly(ctx, at([[-0.4, -0.9], [0.5, -0.8], [0.3, -0.4], [-0.3, -0.4]]), '#cfcfcf', null);
+  } else if (id === 'fire') {
+    // Braise: a three-spike flame.
+    poly(ctx, at([[-0.9, 1], [-0.9, -0.2], [-0.45, 0.2], [0, -1.1], [0.45, 0.2], [0.9, -0.2], [0.9, 1]]), '#ff6e40');
+    poly(ctx, at([[-0.4, 1], [0, 0.1], [0.4, 1]]), '#ffd54f', null);
+  }
 }
 
 /** Two rectangular eyes; nothing in Polygonia has round eyes. */
@@ -62,9 +76,8 @@ export function buildTextures(scene: Phaser.Scene): void {
   // Kenshya (Maxime's design): a yellow square with sleepy eyes and a small open mouth.
   // The copied ability shows as a coloured crest on top.
   for (const id of Object.keys(ABILITIES) as AbilityId[]) {
-    const a = ABILITIES[id];
     make(scene, `kenshya-${id}`, 44, 48, (ctx) => {
-      if (id !== 'none') poly(ctx, regularPolygon(a.sides, 9, 22, 10), hex(a.color), OUTLINE);
+      abilityIcon(ctx, id, 22, 11, 8);
       poly(ctx, [{ x: 5, y: 12 }, { x: 39, y: 12 }, { x: 39, y: 46 }, { x: 5, y: 46 }], '#ffd740');
       // Sleepy eyes: rectangles with a flat lid line.
       for (const ex of [17, 30]) {
@@ -121,12 +134,18 @@ export function buildTextures(scene: Phaser.Scene): void {
     ctx.strokeRect(1, 1, 30, 30);
   });
 
-  // Enemies. Each draws its healthy form, then a corrupted form with a circle.
-  const enemyArt: Record<string, { w: number; h: number; draw: (ctx: Ctx) => void }> = {
+  // Enemies. Each has a healthy form; a corrupted form swaps its main shape for a circle.
+  const enemyArt: Record<string, { w: number; h: number; draw: (ctx: Ctx) => void; corrupt?: (ctx: Ctx) => void }> = {
     // Wobbit (placeholder until Maxime draws a basic walker): a purple square. Triangles are kept for Triangulo.
     wobbit: {
       w: 32, h: 34, draw: (ctx) => {
         poly(ctx, [{ x: 4, y: 4 }, { x: 28, y: 4 }, { x: 28, y: 28 }, { x: 4, y: 28 }], '#9575cd');
+        eyes(ctx, 16, 14, 5);
+        poly(ctx, regularPolygon(6, 3, 9, 31), '#9575cd', OUTLINE, 1);
+        poly(ctx, regularPolygon(6, 3, 23, 31), '#9575cd', OUTLINE, 1);
+      },
+      corrupt: (ctx) => {
+        corruptedBody(ctx, 16, 16, 13, '#9575cd');
         eyes(ctx, 16, 14, 5);
         poly(ctx, regularPolygon(6, 3, 9, 31), '#9575cd', OUTLINE, 1);
         poly(ctx, regularPolygon(6, 3, 23, 31), '#9575cd', OUTLINE, 1);
@@ -141,34 +160,9 @@ export function buildTextures(scene: Phaser.Scene): void {
       },
     },
     // Bing (Maxime): a bomb body (octagon) with a shield and a sword. Gives Warrior.
-    bing: {
-      w: 44, h: 36, draw: (ctx) => {
-        poly(ctx, regularPolygon(8, 13, 22, 21, Math.PI / 8), '#757575');
-        ctx.strokeStyle = '#ffd740';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(22, 21); ctx.lineTo(22, 30);
-        ctx.moveTo(22, 21); ctx.lineTo(14, 16);
-        ctx.moveTo(22, 21); ctx.lineTo(30, 16);
-        ctx.stroke();
-        rect(ctx, 20, 4, 4, 5, '#c62828');
-        poly(ctx, [{ x: 1, y: 12 }, { x: 11, y: 12 }, { x: 11, y: 24 }, { x: 6, y: 32 }, { x: 1, y: 24 }], '#c62828');
-        poly(ctx, [{ x: 3, y: 14 }, { x: 9, y: 14 }, { x: 9, y: 23 }, { x: 6, y: 28 }, { x: 3, y: 23 }], '#1e88e5', null);
-        poly(ctx, [{ x: 38, y: 2 }, { x: 41, y: 2 }, { x: 41, y: 24 }, { x: 38, y: 24 }], '#cfd8dc');
-        rect(ctx, 35, 24, 9, 3, '#5d4037');
-        rect(ctx, 38, 27, 3, 6, '#5d4037');
-        eyes(ctx, 22, 19, 4, 3, 5);
-      },
-    },
+    bing: { w: 44, h: 36, draw: (ctx) => drawBing(ctx, false), corrupt: (ctx) => drawBing(ctx, true) },
     // Roc (Maxime): a small grey rock. Gives Stone.
-    roc: {
-      w: 40, h: 30, draw: (ctx) => {
-        poly(ctx, [{ x: 2, y: 28 }, { x: 4, y: 14 }, { x: 14, y: 3 }, { x: 28, y: 4 }, { x: 37, y: 15 }, { x: 38, y: 28 }], '#8d8d8d');
-        poly(ctx, [{ x: 14, y: 3 }, { x: 28, y: 4 }, { x: 25, y: 10 }, { x: 16, y: 10 }], '#b0b0b0', null);
-        rect(ctx, 14, 17, 4, 3, OUTLINE);
-        rect(ctx, 23, 17, 4, 3, OUTLINE);
-      },
-    },
+    roc: { w: 40, h: 30, draw: (ctx) => drawRoc(ctx, false), corrupt: (ctx) => drawRoc(ctx, true) },
     // Braise (Maxime): a red flame of spikes on a blue base, with flame hands. Gives Fire.
     braise: {
       w: 44, h: 40, draw: (ctx) => {
@@ -198,8 +192,7 @@ export function buildTextures(scene: Phaser.Scene): void {
   for (const [key, art] of Object.entries(enemyArt)) {
     make(scene, `enemy-${key}`, art.w, art.h, art.draw);
     make(scene, `enemy-${key}-corrupt`, art.w, art.h, (ctx) => {
-      art.draw(ctx);
-      corruptionCircle(ctx, art.w / 2, art.h * 0.62, Math.min(art.w, art.h) * 0.22);
+      (art.corrupt ?? art.draw)(ctx);
     });
   }
 
@@ -221,10 +214,9 @@ export function buildTextures(scene: Phaser.Scene): void {
   // Ability shards dropped by defeated enemies.
   for (const id of Object.keys(ABILITIES) as AbilityId[]) {
     if (id === 'none') continue;
-    const a = ABILITIES[id];
     make(scene, `shard-${id}`, 30, 30, (ctx) => {
       poly(ctx, regularPolygon(8, 14, 15, 15), 'rgba(255,255,255,0.35)', '#ffffff');
-      poly(ctx, regularPolygon(a.sides, 9, 15, 15), hex(a.color), '#ffffff');
+      abilityIcon(ctx, id, 15, 15, 9);
     });
   }
 
@@ -310,4 +302,36 @@ export function drawBackground(scene: Phaser.Scene, worldWidth: number, worldHei
       true,
     );
   }
+}
+
+/** Bing (Maxime): a bomb body with a shield and a sword. Corrupted, the octagon body turns round. */
+function drawBing(ctx: Ctx, corrupted: boolean): void {
+  if (corrupted) corruptedBody(ctx, 22, 21, 13, '#757575');
+  else poly(ctx, regularPolygon(8, 13, 22, 21, Math.PI / 8), '#757575');
+  ctx.strokeStyle = '#ffd740';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(22, 21); ctx.lineTo(22, 30);
+  ctx.moveTo(22, 21); ctx.lineTo(14, 16);
+  ctx.moveTo(22, 21); ctx.lineTo(30, 16);
+  ctx.stroke();
+  rect(ctx, 20, 4, 4, 5, '#c62828');
+  poly(ctx, [{ x: 1, y: 12 }, { x: 11, y: 12 }, { x: 11, y: 24 }, { x: 6, y: 32 }, { x: 1, y: 24 }], '#c62828');
+  poly(ctx, [{ x: 3, y: 14 }, { x: 9, y: 14 }, { x: 9, y: 23 }, { x: 6, y: 28 }, { x: 3, y: 23 }], '#1e88e5', null);
+  poly(ctx, [{ x: 38, y: 2 }, { x: 41, y: 2 }, { x: 41, y: 24 }, { x: 38, y: 24 }], '#cfd8dc');
+  rect(ctx, 35, 24, 9, 3, '#5d4037');
+  rect(ctx, 38, 27, 3, 6, '#5d4037');
+  eyes(ctx, 22, 19, 4, 3, 5);
+}
+
+/** Roc (Maxime): a small grey rock. Corrupted, it becomes a round boulder. */
+function drawRoc(ctx: Ctx, corrupted: boolean): void {
+  if (corrupted) {
+    corruptedBody(ctx, 20, 16, 13, '#8d8d8d');
+  } else {
+    poly(ctx, [{ x: 2, y: 28 }, { x: 4, y: 14 }, { x: 14, y: 3 }, { x: 28, y: 4 }, { x: 37, y: 15 }, { x: 38, y: 28 }], '#8d8d8d');
+    poly(ctx, [{ x: 14, y: 3 }, { x: 28, y: 4 }, { x: 25, y: 10 }, { x: 16, y: 10 }], '#b0b0b0', null);
+  }
+  rect(ctx, 14, 17, 4, 3, OUTLINE);
+  rect(ctx, 23, 17, 4, 3, OUTLINE);
 }
