@@ -3,7 +3,7 @@
  * Each segment is 30 columns x 17 rows; one character = one 32px tile.
  * Legend: # ground   = platform   W wood (burn with Fire)   C cracked (break with Stone)
  *         P start    D goal door  F food   h caged hedgehog
- *         t Trissos  f Flapgon    g Bing (Warrior)   r Roc (Stone)   e Braise (Fire)
+ *         w Wobbit   f Flapgon    g Bing (Warrior)   r Roc (Stone)   e Braise (Fire)
  *         ^ Spikey   G corrupted Bing   R corrupted Roc   M boss (Triangulo)
  * Creature designs and names are Maxime's.
  */
@@ -19,7 +19,7 @@ const start = [
   '..................====........',
   SKY,
   SKY,
-  '...P...........t..............',
+  '...P...........w..............',
   GROUND, GROUND, GROUND,
 ];
 
@@ -44,7 +44,7 @@ const fire = [
   SKY,
   '..............======..........',
   SKY,
-  '......e..................t....',
+  '......e..................w....',
   GROUND, GROUND, GROUND,
 ];
 
@@ -57,14 +57,14 @@ const woodAlcove = [
   '..................###########.',
   '..................W.........#.',
   '..................W.........#.',
-  '......t...........W..F..h...#.',
+  '......w...........W..F..h...#.',
   GROUND, GROUND, GROUND,
 ];
 
 /** Roc, then a hedgehog under a cracked floor: needs Stone. */
 const crackedFloor = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
-  '...................t..........',
+  '...................w..........',
   '........#####CCC#######.......',
   '........##.........####.......',
   '....r...##..F...h..####.......',

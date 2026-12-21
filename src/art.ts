@@ -123,16 +123,13 @@ export function buildTextures(scene: Phaser.Scene): void {
 
   // Enemies. Each draws its healthy form, then a corrupted form with a circle.
   const enemyArt: Record<string, { w: number; h: number; draw: (ctx: Ctx) => void }> = {
-    // Les Trissos (Maxime): tall red triangle, one triangle eye, fangs, triangle feet.
-    trissos: {
-      w: 32, h: 40, draw: (ctx) => {
-        poly(ctx, [{ x: 16, y: 1 }, { x: 30, y: 34 }, { x: 2, y: 34 }], '#c0392b');
-        poly(ctx, [{ x: 11, y: 16 }, { x: 21, y: 16 }, { x: 16, y: 24 }], '#ffffff', OUTLINE, 1);
-        rect(ctx, 15, 17, 2, 4, OUTLINE);
-        poly(ctx, [{ x: 11, y: 28 }, { x: 14, y: 28 }, { x: 12.5, y: 32 }], '#ffffff', null);
-        poly(ctx, [{ x: 18, y: 28 }, { x: 21, y: 28 }, { x: 19.5, y: 32 }], '#ffffff', null);
-        poly(ctx, [{ x: 6, y: 34 }, { x: 10, y: 34 }, { x: 8, y: 39 }], '#c0392b', OUTLINE, 1);
-        poly(ctx, [{ x: 22, y: 34 }, { x: 26, y: 34 }, { x: 24, y: 39 }], '#c0392b', OUTLINE, 1);
+    // Wobbit (placeholder until Maxime draws a basic walker): a purple square. Triangles are kept for Triangulo.
+    wobbit: {
+      w: 32, h: 34, draw: (ctx) => {
+        poly(ctx, [{ x: 4, y: 4 }, { x: 28, y: 4 }, { x: 28, y: 28 }, { x: 4, y: 28 }], '#9575cd');
+        eyes(ctx, 16, 14, 5);
+        poly(ctx, regularPolygon(6, 3, 9, 31), '#9575cd', OUTLINE, 1);
+        poly(ctx, regularPolygon(6, 3, 23, 31), '#9575cd', OUTLINE, 1);
       },
     },
     flapgon: {

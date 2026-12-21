@@ -21,7 +21,7 @@ interface Strike {
 }
 
 const ENEMY_SPAWNS: Partial<Record<SpawnKind, { kind: EnemyKind; corrupted: boolean }>> = {
-  trissos: { kind: 'trissos', corrupted: false },
+  wobbit: { kind: 'wobbit', corrupted: false },
   flapgon: { kind: 'flapgon', corrupted: false },
   bing: { kind: 'bing', corrupted: false },
   roc: { kind: 'roc', corrupted: false },
@@ -393,7 +393,6 @@ export class StageScene extends Phaser.Scene {
   private onPickup(obj: Phaser.Physics.Arcade.Image): void {
     const kind = obj.getData('kind') as string;
     if (kind === 'food') {
-      if (this.player.hp >= PLAYER.maxHp) return;
       this.player.heal(2);
       this.burst(obj.x, obj.y, 8, 0xe53935);
       obj.destroy();

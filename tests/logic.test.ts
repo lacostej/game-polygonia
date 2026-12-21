@@ -67,10 +67,10 @@ describe('AbilityState', () => {
 
 describe('parseLevel', () => {
   it('finds tiles, spawns, start and goal', () => {
-    const lvl = parseLevel(['P.t.D', '##=WC']);
+    const lvl = parseLevel(['P.w.D', '##=WC']);
     expect(lvl.start).toEqual({ col: 0, row: 0 });
     expect(lvl.goal).toEqual({ col: 4, row: 0 });
-    expect(lvl.spawns).toEqual([{ col: 2, row: 0, kind: 'trissos' }]);
+    expect(lvl.spawns).toEqual([{ col: 2, row: 0, kind: 'wobbit' }]);
     expect(lvl.tiles.map((t) => t.kind)).toEqual(['ground', 'ground', 'platform', 'wood', 'cracked']);
   });
 

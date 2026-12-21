@@ -4,7 +4,7 @@ export const TILE = 32;
 
 export type TileKind = 'ground' | 'platform' | 'wood' | 'cracked';
 export type SpawnKind =
-  | 'trissos'
+  | 'wobbit'
   | 'flapgon'
   | 'bing'
   | 'roc'
@@ -24,7 +24,7 @@ export const TILE_CHARS: Record<string, TileKind> = {
 };
 
 export const SPAWN_CHARS: Record<string, SpawnKind> = {
-  t: 'trissos',
+  w: 'wobbit',
   f: 'flapgon',
   g: 'bing',
   r: 'roc',
