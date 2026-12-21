@@ -72,6 +72,7 @@ export class StageScene extends Phaser.Scene {
   private hedgehogsFreed = 0;
   private hedgehogsTotal = 0;
   private finished = false;
+  private pauseMenu: Phaser.GameObjects.Container | null = null;
   private hud!: {
     hp: Phaser.GameObjects.Image[];
     ability: Phaser.GameObjects.Text;
@@ -116,6 +117,7 @@ export class StageScene extends Phaser.Scene {
     this.boss = null;
     this.goalOpen = false;
     this.finished = false;
+    this.pauseMenu = null;
     this.hedgehogsFreed = 0;
 
     this.level = parseLevel(this.levelDef.map);
@@ -160,6 +162,10 @@ export class StageScene extends Phaser.Scene {
     }
     music.play(this.world.song);
     this.input.keyboard?.on('keydown-M', () => music.toggleMute());
+    // Esc opens a menu to resume or quit; while it is open, Enter or Q quits to the title.
+    this.input.keyboard?.on('keydown-ESC', () => this.togglePause());
+    this.input.keyboard?.on('keydown-Q', () => this.quitFromPause());
+    this.input.keyboard?.on('keydown-ENTER', () => this.quitFromPause());
     // If the browser kept audio locked, the next key press or click unlocks it.
     this.input.keyboard?.once('keydown', () => music.unlock());
     this.input.once('pointerdown', () => music.unlock());
@@ -293,7 +299,47 @@ export class StageScene extends Phaser.Scene {
 
   // ---------- Per-frame ----------
 
+  get paused(): boolean {
+    return this.pauseMenu !== null;
+  }
+
+  private togglePause(): void {
+    if (this.finished) return;
+    if (this.pauseMenu) {
+      this.pauseMenu.destroy();
+      this.pauseMenu = null;
+      this.physics.resume();
+      this.tweens.resumeAll();
+      this.time.paused = false;
+      return;
+    }
+    this.physics.pause();
+    this.tweens.pauseAll();
+    this.time.paused = true;
+    const { width, height } = this.scale;
+    const font = 'Arial Black, Arial, sans-serif';
+    this.pauseMenu = this.add
+      .container(0, 0, [
+        this.add.rectangle(0, 0, width, height, 0x1d1b33, 0.75).setOrigin(0),
+        this.add.text(width / 2, height / 2 - 60, 'Paused', { fontFamily: font, fontSize: '48px', color: '#ffca28' }).setOrigin(0.5),
+        this.add
+          .text(width / 2, height / 2 + 30, 'Esc: back to the game\n\nEnter or Q: quit to the title', {
+            fontFamily: 'Arial, sans-serif', fontSize: '24px', color: '#ffffff', align: 'center',
+          })
+          .setOrigin(0.5),
+      ])
+      .setScrollFactor(0)
+      .setDepth(130);
+  }
+
+  private quitFromPause(): void {
+    if (!this.pauseMenu) return;
+    this.time.paused = false;
+    this.scene.start('title');
+  }
+
   update(time: number): void {
+    if (this.pauseMenu) return;
     if (this.finished) {
       if (this.controls.jumpPressed()) {
         const ability = this.player.abilities.current;

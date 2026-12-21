@@ -47,6 +47,7 @@ Every push to `main` builds the game and publishes it with GitHub Pages
 | Attack / use ability (hold for Stone and Fire) | J or X |
 | Drop the current ability | K or C |
 | Music on/off | M |
+| Pause menu (Esc again to resume, Enter or Q to quit to the title) | Esc |
 | Pick a world on the title screen | 1 to 4 |
 
 ## Project structure

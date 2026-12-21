@@ -40,7 +40,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         width / 2,
         440,
-        `${worlds}\nHedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}\n\nArrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music on/off`,
+        `${worlds}\nHedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}\n\nArrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music    Esc: pause / quit`,
         body,
       )
       .setOrigin(0.5);
