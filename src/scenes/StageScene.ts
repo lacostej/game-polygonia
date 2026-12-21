@@ -134,6 +134,9 @@ export class StageScene extends Phaser.Scene {
     cam.fadeIn(300);
     music.play('stage');
     this.input.keyboard?.on('keydown-M', () => music.toggleMute());
+    // If the browser kept audio locked, the next key press or click unlocks it.
+    this.input.keyboard?.once('keydown', () => music.unlock());
+    this.input.once('pointerdown', () => music.unlock());
     this.banner(`1-${this.levelIndex + 1}  ${WORLD_1[this.levelIndex].name}`, 0xffffff);
   }
 

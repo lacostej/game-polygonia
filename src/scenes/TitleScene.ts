@@ -39,7 +39,7 @@ export class TitleScene extends Phaser.Scene {
         body,
       )
       .setOrigin(0.5);
-    const press = this.add.text(width / 2, 515, 'Press Space to start', { ...body, fontSize: '22px', color: '#ffca28' }).setOrigin(0.5);
+    const press = this.add.text(width / 2, 515, 'Click or press Space to start', { ...body, fontSize: '22px', color: '#ffca28' }).setOrigin(0.5);
     this.tweens.add({ targets: press, alpha: 0.2, yoyo: true, repeat: -1, duration: 600 });
 
     const start = () => {
