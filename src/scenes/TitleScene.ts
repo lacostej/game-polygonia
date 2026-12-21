@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { buildTextures } from '../art';
 import { regularPolygon } from '../logic/polygon';
 import { music } from '../audio/music';
+import { HEDGEHOGS_IN_GAME, WORLDS } from '../levels/index';
+import { type Freed, loadFreed, totalFreed } from '../logic/progress';
 
 /** The core: five dodecahedrons, drawn flat here as pentagons. */
 const CORE_PIECES = 5;
@@ -29,26 +31,38 @@ export class TitleScene extends Phaser.Scene {
     this.planet = this.add.graphics({ x: width / 2, y: 210 });
 
     const title = { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '64px', color: '#ffca28', stroke: '#000000', strokeThickness: 8 };
-    this.add.text(width / 2, 360, 'POLYGONIA', title).setOrigin(0.5);
-    const body = { fontFamily: 'Arial, sans-serif', fontSize: '18px', color: '#ffffff', align: 'center' };
+    this.add.text(width / 2, 355, 'POLYGONIA', title).setOrigin(0.5);
+    const body = { fontFamily: 'Arial, sans-serif', fontSize: '17px', color: '#ffffff', align: 'center' };
+    const freed = (this.registry.get('freed') as Freed | undefined) ?? loadFreed(globalThis.localStorage);
+    this.registry.set('freed', freed);
+    const worlds = WORLDS.map((w, i) => `${i + 1}: ${w.name}`).join('     ');
     this.add
       .text(
         width / 2,
-        445,
-        'World 1 - Trigon Meadows (3 levels + Triangulo)\n\nArrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music on/off',
+        440,
+        `${worlds}\nHedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}\n\nArrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music on/off`,
         body,
       )
       .setOrigin(0.5);
-    const press = this.add.text(width / 2, 515, 'Click or press Space to start', { ...body, fontSize: '22px', color: '#ffca28' }).setOrigin(0.5);
+    const press = this.add
+      .text(width / 2, 518, 'Click or press Space to start, or 1 to 4 to pick a world', { ...body, fontSize: '20px', color: '#ffca28' })
+      .setOrigin(0.5);
     this.tweens.add({ targets: press, alpha: 0.2, yoyo: true, repeat: -1, duration: 600 });
 
-    const start = () => {
+    let started = false;
+    const start = (world: number) => {
+      if (started) return;
+      started = true;
       music.unlock();
-      this.scene.start('stage');
+      this.scene.start('stage', { world, level: 0 });
     };
-    this.input.keyboard?.once('keydown-SPACE', start);
-    this.input.keyboard?.once('keydown-ENTER', start);
-    this.input.once('pointerdown', start);
+    this.input.keyboard?.once('keydown-SPACE', () => start(0));
+    this.input.keyboard?.once('keydown-ENTER', () => start(0));
+    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      const n = Number(e.key);
+      if (n >= 1 && n <= WORLDS.length) start(n - 1);
+    });
+    this.input.once('pointerdown', () => start(0));
   }
 
   update(time: number): void {

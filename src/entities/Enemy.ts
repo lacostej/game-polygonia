@@ -158,9 +158,14 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.setVelocityX(this.dir * this.speed);
   }
 
+  /** True while nothing can hurt it (Tokiro rolled into his shell). Touching it then hurts Kenshya. */
+  get shielded(): boolean {
+    return false;
+  }
+
   hurt(damage: number, fromX: number): void {
     const now = this.scene.time.now;
-    if (this.dead || now < this.invulnUntil) return;
+    if (this.dead || this.shielded || now < this.invulnUntil) return;
     this.invulnUntil = now + this.hitInvulnMs;
     this.hp -= damage;
     this.stage.burst(this.x, this.y, 6, 0xffffff);
@@ -212,24 +217,38 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   }
 }
 
-/** World 1 boss Triangulo (Maxime's design): hops at Kenshya and sends shockwaves. */
-export class Boss extends Enemy {
-  static readonly MAX_HP = 12;
-  private nextHopAt = 0;
-  private hops = 0;
-  private wasAirborne = false;
+/** What every boss shares: a health bar, waking up when Kenshya comes close, no knock-back, no freezing. */
+export abstract class BossBase extends Enemy {
+  abstract readonly displayName: string;
+  /** Colour of the name and health bar. */
+  abstract readonly color: number;
+  readonly maxHp: number;
   awake = false;
+  protected readonly limbs: Phaser.GameObjects.Image[] = [];
 
-  constructor(scene: StageScene, x: number, y: number) {
-    super(scene, x, y, 'wobbit', false, 'triangulo');
-    this.hp = Boss.MAX_HP;
+  constructor(scene: StageScene, x: number, y: number, texture: string, maxHp: number) {
+    super(scene, x, y, 'wobbit', false, texture);
+    this.maxHp = maxHp;
+    this.hp = maxHp;
     this.hitInvulnMs = 450;
-    this.body.setSize(76, 96).setOffset(22, 16);
     this.setDepth(11);
   }
 
+  /** Draws the boss and its limbs above the dark world's shadow. */
+  glowInDark(depth: number): void {
+    this.setDepth(depth + 1);
+    for (const l of this.limbs) l.setDepth(depth);
+  }
+
+  /** Called once the boss is in the enemy group, which resets body settings on add. */
+  afterAdd(): void {}
+
   override get stompable(): boolean {
     return true;
+  }
+
+  get angry(): boolean {
+    return this.hp <= this.maxHp / 2;
   }
 
   override freeze(): void {
@@ -239,15 +258,62 @@ export class Boss extends Enemy {
 
   override update(time: number, player: Player): void {
     if (this.dead) return;
-    const dx = player.x - this.x;
     if (!this.awake) {
-      if (Math.abs(dx) < 480) {
+      if (Math.abs(player.x - this.x) < 480) {
         this.awake = true;
-        this.nextHopAt = time + 800;
-        this.stage.onBossAwake();
+        this.onWake(time);
+        this.stage.onBossAwake(this);
       }
+      this.syncLimbs(time);
       return;
     }
+    this.act(time, player);
+    this.syncLimbs(time);
+  }
+
+  protected onWake(_time: number): void {}
+  protected abstract act(time: number, player: Player): void;
+  protected syncLimbs(_time: number): void {}
+
+  /** Safety net: if the boss ever falls out of the stage, put it back where it started. */
+  returnToStart(): void {
+    this.body.reset(this.baseX, this.baseY);
+  }
+
+  override hurt(damage: number, fromX: number): void {
+    // Bosses do not get knocked back; keep the velocity.
+    const vx = this.body.velocity.x;
+    const vy = this.body.velocity.y;
+    super.hurt(damage, fromX);
+    if (!this.dead) this.setVelocity(vx, vy);
+    this.stage.updateHud();
+  }
+
+  protected override die(): void {
+    for (const l of this.limbs) l.destroy();
+    super.die();
+  }
+}
+
+/** World 1 boss Triangulo (Maxime's design): hops at Kenshya and sends shockwaves. */
+export class Triangulo extends BossBase {
+  readonly displayName = 'Triangulo';
+  readonly color = 0xe53935;
+  private nextHopAt = 0;
+  private hops = 0;
+  private wasAirborne = false;
+
+  constructor(scene: StageScene, x: number, y: number) {
+    super(scene, x, y, 'triangulo', 12);
+    this.body.setSize(76, 96).setOffset(22, 16);
+  }
+
+  protected override onWake(time: number): void {
+    this.nextHopAt = time + 800;
+  }
+
+  protected act(time: number, player: Player): void {
+    const dx = player.x - this.x;
     if (this.onGround) {
       if (this.wasAirborne) {
         this.setVelocityX(0);
@@ -261,25 +327,251 @@ export class Boss extends Enemy {
       if (time > this.nextHopAt) {
         this.hops++;
         this.setVelocity(Math.sign(dx) * 170, -620);
-        const angry = this.hp <= Boss.MAX_HP / 2;
-        this.nextHopAt = time + (angry ? 750 : 1150);
+        this.nextHopAt = time + (this.angry ? 750 : 1150);
       }
     }
     this.wasAirborne = !this.onGround;
     this.setFlipX(dx > 0);
   }
+}
 
-  /** Safety net: if the boss ever falls out of the stage, put it back where it started. */
-  returnToStart(): void {
-    this.body.reset(this.baseX, this.baseY);
+/** Aims a shot from (x, y) at the player with the given speed; returns the velocity. */
+function aim(x: number, y: number, player: Player, speed: number, spreadRad = 0): { vx: number; vy: number } {
+  const a = Math.atan2(player.y - y, player.x - x) + spreadRad;
+  return { vx: Math.cos(a) * speed, vy: Math.sin(a) * speed };
+}
+
+/** World 2 boss Skelocto (Maxime): a skull in a dark cloud. Floats over Kenshya, throws bones, swoops down. */
+export class Skelocto extends BossBase {
+  readonly displayName = 'Skelocto';
+  readonly color = 0x9575cd;
+  private nextAttackAt = 0;
+  private attacks = 0;
+  private swoopUntil = 0;
+
+  constructor(scene: StageScene, x: number, y: number) {
+    super(scene, x, y, 'skelocto', 14);
+    this.body.setSize(100, 84).setOffset(20, 14);
+    for (let i = 0; i < 2; i++) this.limbs.push(scene.add.image(x, y, 'skelocto-hand').setDepth(12));
   }
 
-  override hurt(damage: number, fromX: number): void {
-    // The boss does not get knocked back; keep its velocity.
-    const vx = this.body.velocity.x;
-    const vy = this.body.velocity.y;
-    super.hurt(damage, fromX);
-    if (!this.dead) this.setVelocity(vx, vy);
-    this.stage.updateHud();
+  override afterAdd(): void {
+    this.body.setAllowGravity(false);
+  }
+
+  protected override onWake(time: number): void {
+    this.nextAttackAt = time + 1200;
+  }
+
+  protected act(time: number, player: Player): void {
+    const hoverY = this.baseY - 20 + Math.sin(time / 500) * 16;
+    if (time < this.swoopUntil) {
+      // Swooping down at Kenshya; then back up.
+      if (this.y > player.y - 10 || this.body.blocked.down) this.swoopUntil = 0;
+      return;
+    }
+    const targetX = Phaser.Math.Clamp(player.x, this.baseX - 400, this.baseX + 300);
+    this.setVelocity(Phaser.Math.Clamp((targetX - this.x) * 1.5, -160, 160), (hoverY - this.y) * 3);
+    if (time > this.nextAttackAt) {
+      this.attacks++;
+      this.nextAttackAt = time + (this.angry ? 1300 : 1800);
+      if (this.attacks % 3 === 0) {
+        const v = aim(this.x, this.y, player, this.angry ? 420 : 340);
+        this.setVelocity(v.vx, v.vy);
+        this.swoopUntil = time + 900;
+      } else {
+        const n = this.angry ? 5 : 3;
+        for (let i = 0; i < n; i++) {
+          const v = aim(this.x, this.y + 20, player, 230, (i - (n - 1) / 2) * 0.28);
+          this.stage.spawnEnemyShot('bone', this.x, this.y + 20, v.vx, 3000, v.vy, true);
+        }
+      }
+    }
+    this.setFlipX(player.x > this.x);
+  }
+
+  protected override syncLimbs(time: number): void {
+    const [l, r] = this.limbs;
+    const bob = Math.sin(time / 250) * 6;
+    l.setPosition(this.x - 78, this.y + 18 + bob);
+    r.setPosition(this.x + 78, this.y + 18 - bob);
+  }
+}
+
+/** World 3 boss Pentragon (Maxime): a crowned dragon, a head and a chain of pentagons. Flies in a figure eight, breathes fireballs. */
+export class Pentragon extends BossBase {
+  readonly displayName = 'Pentragon';
+  readonly color = 0x7cb342;
+  private nextFireAt = 0;
+  private trail: { x: number; y: number }[] = [];
+  private phase = 0;
+
+  constructor(scene: StageScene, x: number, y: number) {
+    super(scene, x, y, 'pentragon-head', 16);
+    this.body.setSize(64, 46).setOffset(8, 12);
+    this.setDepth(13);
+    for (let i = 0; i < 8; i++) {
+      const seg = scene.add.image(x, y, 'pentragon-seg').setDepth(12 - i * 0.01).setScale(1 - i * 0.08);
+      this.limbs.push(seg);
+    }
+    this.limbs.push(scene.add.image(x, y, 'pentragon-claw').setDepth(13), scene.add.image(x, y, 'pentragon-claw').setDepth(13));
+  }
+
+  override afterAdd(): void {
+    this.body.setAllowGravity(false);
+  }
+
+  protected override onWake(time: number): void {
+    this.nextFireAt = time + 1500;
+  }
+
+  protected act(time: number, player: Player): void {
+    this.phase += (this.angry ? 1.5 : 1) * (this.scene.game.loop.delta / 1000) * 0.9;
+    const tx = this.baseX - 150 + Math.sin(this.phase) * 300;
+    const ty = this.baseY + Math.sin(this.phase * 2) * 90;
+    this.setVelocity((tx - this.x) * 4, (ty - this.y) * 4);
+    this.setFlipX(this.body.velocity.x > 0);
+    if (time > this.nextFireAt) {
+      this.nextFireAt = time + (this.angry ? 1400 : 2100);
+      const mouthX = this.x + (this.flipX ? 34 : -34);
+      for (let i = 0; i < 3; i++) {
+        const v = aim(mouthX, this.y + 6, player, 260, (i - 1) * 0.2);
+        this.stage.spawnEnemyShot('fireball', mouthX, this.y + 6, v.vx, 3000, v.vy, true);
+      }
+    }
+  }
+
+  protected override syncLimbs(): void {
+    this.trail.unshift({ x: this.x, y: this.y });
+    if (this.trail.length > 80) this.trail.pop();
+    const segs = this.limbs.slice(0, 8);
+    segs.forEach((seg, i) => {
+      const p = this.trail[Math.min(this.trail.length - 1, (i + 1) * 7)];
+      seg.setPosition(p.x, p.y + 6);
+    });
+    const body = segs[1];
+    this.limbs[8].setPosition(body.x - 14, body.y + 26);
+    this.limbs[9].setPosition(body.x + 14, body.y + 26);
+  }
+}
+
+/** Final boss Daltorko (Maxime): cloaked, he teleports and throws corruption orbs. At half health the cloak comes off. */
+export class Daltorko extends BossBase {
+  readonly displayName = 'Daltorko';
+  readonly color = 0xd04bff;
+  private nextMoveAt = 0;
+  private unmasked = false;
+  private spots: { x: number; y: number }[];
+
+  constructor(scene: StageScene, x: number, y: number) {
+    super(scene, x, y, 'daltorko-cloaked', 18);
+    this.body.setSize(70, 96).setOffset(13, 12);
+    for (let i = 0; i < 2; i++) this.limbs.push(scene.add.image(x, y, 'daltorko-hand').setDepth(12));
+    this.spots = [
+      { x: x - 280, y }, { x, y }, { x: x + 260, y },
+      { x: x - 140, y: y + 50 }, { x: x + 140, y: y + 50 }, { x, y: y - 90 },
+    ];
+  }
+
+  override afterAdd(): void {
+    this.body.setAllowGravity(false);
+  }
+
+  protected override onWake(time: number): void {
+    this.nextMoveAt = time + 1500;
+  }
+
+  protected act(time: number, player: Player): void {
+    this.setVelocity(0, Math.sin(time / 300) * 20);
+    this.setFlipX(player.x > this.x);
+    if (!this.unmasked && this.angry) {
+      this.unmasked = true;
+      this.setTexture('daltorko');
+      this.stage.onBossChange('The cloak is off: Daltorko!');
+    }
+    if (time < this.nextMoveAt) return;
+    this.nextMoveAt = time + (this.unmasked ? 1700 : 2400);
+    // Throw orbs at Kenshya, then vanish and reappear somewhere else.
+    const n = this.unmasked ? 5 : 3;
+    for (let i = 0; i < n; i++) {
+      const v = aim(this.x, this.y, player, this.unmasked ? 240 : 200, (i - (n - 1) / 2) * 0.3);
+      this.stage.spawnEnemyShot('orb', this.x, this.y, v.vx, 3500, v.vy, true);
+    }
+    this.scene.time.delayedCall(700, () => {
+      if (this.dead) return;
+      const spot = Phaser.Utils.Array.GetRandom(this.spots.filter((s) => Math.abs(s.x - this.x) > 50));
+      this.stage.burst(this.x, this.y, 12, 0xd04bff);
+      this.body.reset(spot.x, spot.y);
+      this.stage.burst(this.x, this.y, 12, 0xd04bff);
+    });
+  }
+
+  protected override syncLimbs(time: number): void {
+    const [l, r] = this.limbs;
+    const bob = Math.sin(time / 200) * 5;
+    l.setPosition(this.x - 58, this.y + 20 + bob);
+    r.setPosition(this.x + 58, this.y + 20 - bob);
+  }
+}
+
+/**
+ * Final boss when every hedgehog was freed: Tokiro, turned into an armadillo by Daltorko.
+ * He walks (he can be hit), then curls into a round shell that rolls and bounces (nothing hurts him), then uncurls.
+ */
+export class Tokiro extends BossBase {
+  readonly displayName = 'Tokiro the armadillo';
+  readonly color = 0x8d4a2a;
+  private rolling = false;
+  private switchAt = 0;
+  private rollDir = 1;
+
+  constructor(scene: StageScene, x: number, y: number) {
+    super(scene, x, y, 'tokiro-armadillo', 14);
+    this.walkBody();
+  }
+
+  override get shielded(): boolean {
+    return this.rolling;
+  }
+
+  override get stompable(): boolean {
+    return !this.rolling;
+  }
+
+  private walkBody(): void {
+    this.setTexture('tokiro-armadillo');
+    this.body.setSize(84, 52).setOffset(8, 10);
+  }
+
+  protected override onWake(time: number): void {
+    this.switchAt = time + 2500;
+  }
+
+  protected act(time: number, player: Player): void {
+    const dx = player.x - this.x;
+    if (time > this.switchAt) {
+      this.rolling = !this.rolling;
+      if (this.rolling) {
+        this.setTexture('tokiro-ball');
+        this.body.setSize(56, 56).setOffset(4, 4);
+        this.rollDir = dx > 0 ? 1 : -1;
+        this.setVelocityY(-300);
+        this.switchAt = time + (this.angry ? 3600 : 3000);
+      } else {
+        this.setAngle(0);
+        this.walkBody();
+        this.switchAt = time + (this.angry ? 1800 : 2500);
+      }
+    }
+    if (this.rolling) {
+      if (this.body.blocked.left) this.rollDir = 1;
+      if (this.body.blocked.right) this.rollDir = -1;
+      this.setVelocityX(this.rollDir * (this.angry ? 380 : 320));
+      if (this.onGround && Phaser.Math.Between(0, 60) === 0) this.setVelocityY(-520);
+      this.angle += this.rollDir * 12;
+    } else {
+      this.setVelocityX(Math.sign(dx) * (this.angry ? 110 : 80));
+      this.setFlipX(dx > 0);
+    }
   }
 }

@@ -2,12 +2,14 @@ import Phaser from 'phaser';
 import { drawBackground } from '../art';
 import { music } from '../audio/music';
 import { Controls } from '../controls';
-import { Boss, Enemy, type EnemyKind } from '../entities/Enemy';
+import { BossBase, Daltorko, Enemy, type EnemyKind, Pentragon, Skelocto, Tokiro, Triangulo } from '../entities/Enemy';
 import { PLAYER, Player } from '../entities/Player';
 import { ABILITIES, type AbilityId } from '../logic/abilities';
 import { starPolygon } from '../logic/polygon';
 import { parseLevel, type ParsedLevel, type SpawnKind, TILE, type TileKind } from '../logic/level';
-import { WORLD_1 } from '../levels/world1';
+import { HEDGEHOGS_IN_GAME, WORLDS } from '../levels/index';
+import type { BossKind, LevelDef, WorldDef } from '../levels/types';
+import { finalBoss, type Freed, levelKey, loadFreed, recordFreed, saveFreed, totalFreed } from '../logic/progress';
 
 type Tile = Phaser.Physics.Arcade.Image & { kind: TileKind; col: number; row: number };
 type Shard = Phaser.Physics.Arcade.Image & { ability: AbilityId; pickupAt: number; expireAt: number };
@@ -41,6 +43,7 @@ const SHARD_LIFETIME_MS = 6000;
 
 /** What a stage starts with: which level, and the ability carried over from the last one. */
 export interface StageData {
+  world?: number;
   level?: number;
   ability?: AbilityId;
 }
@@ -50,7 +53,9 @@ export class StageScene extends Phaser.Scene {
   private level!: ParsedLevel;
   private controls!: Controls;
   private player!: Player;
-  private boss: Boss | null = null;
+  private boss: BossBase | null = null;
+  private darkness: Phaser.GameObjects.Image | null = null;
+  private savedTokiro = false;
   private solids!: Phaser.Physics.Arcade.StaticGroup;
   private grid = new Map<string, Tile>();
   private enemies!: Phaser.Physics.Arcade.Group;
@@ -77,6 +82,7 @@ export class StageScene extends Phaser.Scene {
     bossLabel: Phaser.GameObjects.Text;
   };
 
+  private worldIndex = 0;
   private levelIndex = 0;
   private startAbility: AbilityId = 'none';
 
@@ -85,25 +91,40 @@ export class StageScene extends Phaser.Scene {
   }
 
   init(data: StageData): void {
-    this.levelIndex = Math.min(Math.max(data.level ?? 0, 0), WORLD_1.length - 1);
+    this.worldIndex = Phaser.Math.Clamp(data.world ?? 0, 0, WORLDS.length - 1);
+    this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, this.world.levels.length - 1);
     this.startAbility = data.ability ?? 'none';
+  }
+
+  private get world(): WorldDef {
+    return WORLDS[this.worldIndex];
+  }
+
+  private get levelDef(): LevelDef {
+    return this.world.levels[this.levelIndex];
+  }
+
+  private get freed(): Freed {
+    return (this.registry.get('freed') as Freed | undefined) ?? loadFreed(globalThis.localStorage);
   }
 
   create(): void {
     this.grid.clear();
+    this.darkness = null;
+    this.savedTokiro = false;
     this.strikes = [];
     this.boss = null;
     this.goalOpen = false;
     this.finished = false;
     this.hedgehogsFreed = 0;
 
-    this.level = parseLevel(WORLD_1[this.levelIndex].map);
+    this.level = parseLevel(this.levelDef.map);
     this.hedgehogsTotal = this.level.spawns.filter((x) => x.kind === 'hedgehog').length;
     const worldW = this.level.cols * TILE;
     const worldH = this.level.rows * TILE;
     this.physics.world.setBounds(0, 0, worldW, worldH + 200);
     this.physics.world.setBoundsCollision(true, true, false, false);
-    drawBackground(this, worldW, worldH);
+    drawBackground(this, worldW, worldH, this.world.theme);
 
     this.controls = new Controls(this);
     this.solids = this.physics.add.staticGroup();
@@ -132,12 +153,17 @@ export class StageScene extends Phaser.Scene {
     cam.setBounds(0, 0, worldW, worldH);
     cam.startFollow(this.player, true, 0.12, 0.12, 0, 40);
     cam.fadeIn(300);
-    music.play('stage');
+    if (this.world.theme === 'dark') {
+      this.darkness = this.add.image(0, 0, 'darkness').setScrollFactor(0).setDepth(90);
+      // In the dark, the boss and the shots glow so they can still be seen.
+      (this.boss as BossBase | null)?.glowInDark(95);
+    }
+    music.play(this.world.song);
     this.input.keyboard?.on('keydown-M', () => music.toggleMute());
     // If the browser kept audio locked, the next key press or click unlocks it.
     this.input.keyboard?.once('keydown', () => music.unlock());
     this.input.once('pointerdown', () => music.unlock());
-    this.banner(`1-${this.levelIndex + 1}  ${WORLD_1[this.levelIndex].name}`, 0xffffff);
+    this.banner(`${this.worldIndex + 1}-${this.levelIndex + 1}  ${this.levelDef.name}`, 0xffffff);
   }
 
   // ---------- Building the stage ----------
@@ -147,7 +173,9 @@ export class StageScene extends Phaser.Scene {
     for (const t of this.level.tiles) {
       const x = t.col * TILE + TILE / 2;
       let key: string;
-      if (t.kind === 'ground') key = isGround(t.col, t.row - 1) ? 'tile-dirt' : 'tile-grass';
+      const theme = this.world.theme;
+      if (t.kind === 'ground') key = isGround(t.col, t.row - 1) ? `tile-dirt-${theme}` : `tile-grass-${theme}`;
+      else if (t.kind === 'platform') key = `tile-platform-${theme}`;
       else key = `tile-${t.kind}`;
       const y = t.kind === 'platform' ? t.row * TILE + 7 : t.row * TILE + TILE / 2;
       const tile = this.solids.create(x, y, key) as Tile;
@@ -185,8 +213,9 @@ export class StageScene extends Phaser.Scene {
         if (enemySpawn.kind === 'flapgon') e.body.setAllowGravity(false);
         if (enemySpawn.kind === 'spikey') e.body.setAllowGravity(false);
       } else if (s.kind === 'boss') {
-        this.boss = new Boss(this, cx, bottom - 60);
+        this.boss = this.makeBoss(this.levelDef.boss ?? 'triangulo', cx, bottom);
         this.enemies.add(this.boss);
+        this.boss.afterAdd();
       } else if (s.kind === 'food') {
         const f = this.pickups.create(cx, bottom - 16, 'food') as Phaser.Physics.Arcade.Image;
         f.setData('kind', 'food').setDepth(5);
@@ -197,6 +226,22 @@ export class StageScene extends Phaser.Scene {
         this.add.image(cx, bottom - 16, 'hedgehog').setDepth(5).setName(`hedgehog-${s.col}`);
         h.setData('hog', `hedgehog-${s.col}`);
       }
+    }
+  }
+
+  /** The final level's boss depends on the hedgehogs: all freed means Tokiro, otherwise Daltorko. */
+  private makeBoss(kind: BossKind, cx: number, bottom: number): BossBase {
+    switch (kind) {
+      case 'skelocto':
+        return new Skelocto(this, cx, bottom - 50);
+      case 'pentragon':
+        return new Pentragon(this, cx, bottom - 30);
+      case 'final':
+        return finalBoss(this.freed, HEDGEHOGS_IN_GAME) === 'tokiro'
+          ? new Tokiro(this, cx, bottom + 60)
+          : new Daltorko(this, cx, bottom - 20);
+      default:
+        return new Triangulo(this, cx, bottom - 60);
     }
   }
 
@@ -231,6 +276,9 @@ export class StageScene extends Phaser.Scene {
       if (tile.kind === 'wood' && (flame as Phaser.GameObjects.Image).getData('kind') === 'fire') this.burnWood(tile);
       if (tile.kind !== 'platform') flame.destroy();
     });
+    this.physics.add.overlap(this.enemyShots, this.solids, (shot, tileObj) => {
+      if ((tileObj as Tile).kind !== 'platform' && (shot as Phaser.GameObjects.Image).getData('solid')) shot.destroy();
+    });
     this.physics.add.overlap(p, this.enemyShots, (_pl, shot) => {
       if (p.invulnerable) return;
       p.hurt((shot as Phaser.GameObjects.Image).x);
@@ -248,17 +296,23 @@ export class StageScene extends Phaser.Scene {
   update(time: number): void {
     if (this.finished) {
       if (this.controls.jumpPressed()) {
+        const ability = this.player.abilities.current;
         const next = this.levelIndex + 1;
-        if (next < WORLD_1.length) this.scene.restart({ level: next, ability: this.player.abilities.current });
+        if (next < this.world.levels.length) this.scene.restart({ world: this.worldIndex, level: next, ability });
+        else if (this.worldIndex + 1 < WORLDS.length) this.scene.restart({ world: this.worldIndex + 1, level: 0, ability });
         else this.scene.start('title');
       }
       return;
+    }
+    if (this.darkness) {
+      const cam = this.cameras.main;
+      this.darkness.setPosition(this.player.x - cam.scrollX, this.player.y - cam.scrollY);
     }
     this.player.update(this.controls, time);
     const fallLimit = this.level.rows * TILE + 100;
     for (const e of this.enemies.getChildren() as Enemy[]) {
       if (e.y > fallLimit) {
-        if (e instanceof Boss) e.returnToStart();
+        if (e instanceof BossBase) e.returnToStart();
         else e.destroy();
         continue;
       }
@@ -334,6 +388,11 @@ export class StageScene extends Phaser.Scene {
       e.kick(e.x >= p.x ? 1 : -1);
       return;
     }
+    if (e.shielded) {
+      // Tokiro rolled up: nothing hurts the shell, and it hurts Kenshya.
+      if (!p.invulnerable) p.hurt(e.x);
+      return;
+    }
     if (p.crushing) {
       e.hurt(p.isStone && p.body.velocity.y > 100 ? 4 : 2, p.x);
       return;
@@ -392,10 +451,12 @@ export class StageScene extends Phaser.Scene {
     this.tweens.add({ targets: leaf, angle: dir * 360, duration: 450 });
   }
 
-  spawnEnemyShot(texture: string, x: number, y: number, vx: number, lifeMs: number): void {
+  /** An enemy's shot. Aimed shots (`solid`) stop at walls and spin. */
+  spawnEnemyShot(texture: string, x: number, y: number, vx: number, lifeMs: number, vy = 0, solid = false): void {
     const shot = this.enemyShots.create(x, y, texture) as Phaser.Physics.Arcade.Image;
-    shot.setVelocityX(vx).setFlipX(vx < 0).setDepth(15);
-    shot.setData('dieAt', this.time.now + lifeMs);
+    shot.setVelocity(vx, vy).setFlipX(vx < 0).setDepth(this.darkness ? 95 : 15);
+    shot.setData('dieAt', this.time.now + lifeMs).setData('solid', solid);
+    if (solid) this.tweens.add({ targets: shot, angle: vx < 0 ? -360 : 360, duration: 800, repeat: -1 });
   }
 
   spawnShard(ability: AbilityId, x: number, y: number, vx: number, vy: number, pickupDelayMs: number): void {
@@ -422,14 +483,29 @@ export class StageScene extends Phaser.Scene {
     if (e === this.boss) this.onBossDefeated();
   }
 
-  onBossAwake(): void {
-    music.play('boss');
-    this.banner('Triangulo!', 0xe53935);
+  onBossAwake(boss: BossBase): void {
+    music.play(this.levelDef.boss === 'final' ? 'final' : 'boss');
+    this.banner(`${boss.displayName}!`, boss.color);
+    this.hud.bossLabel.setText(boss.displayName);
+    this.hud.bossBar.setFillStyle(boss.color);
     this.updateHud();
   }
 
+  /** A boss changes form, like Daltorko losing his cloak. */
+  onBossChange(text: string): void {
+    this.cameras.main.shake(300, 0.012);
+    this.banner(text, this.boss?.color ?? 0xffffff);
+  }
+
   private onBossDefeated(): void {
-    music.play('stage');
+    music.play(this.world.song);
+    if (this.boss instanceof Tokiro) {
+      // Beating Tokiro breaks Daltorko's spell: he is a hedgehog again.
+      this.savedTokiro = true;
+      const hog = this.add.image(this.boss.x, this.boss.y, 'hedgehog').setScale(2).setDepth(12);
+      this.tweens.add({ targets: hog, y: hog.y - 30, yoyo: true, repeat: 3, duration: 300 });
+      this.time.delayedCall(300, () => this.banner('Tokiro is a hedgehog again!', 0x8d6e63));
+    }
     this.cameras.main.shake(400, 0.015);
     this.goalOpen = true;
     this.door.setTexture('door-open');
@@ -527,7 +603,7 @@ export class StageScene extends Phaser.Scene {
     const by = this.scale.height - 34;
     const bossBack = this.add.rectangle(bx, by, 300, 14, 0x000000, 0.5).setOrigin(0, 0.5).setScrollFactor(0).setDepth(100);
     const bossBar = this.add.rectangle(bx, by, 300, 14, 0xe53935).setOrigin(0, 0.5).setScrollFactor(0).setDepth(101);
-    const bossLabel = this.add.text(this.scale.width / 2, by - 22, 'Triangulo', { ...style, fontSize: '14px' })
+    const bossLabel = this.add.text(this.scale.width / 2, by - 22, '', { ...style, fontSize: '14px' })
       .setOrigin(0.5).setScrollFactor(0).setDepth(100);
     this.hud = { hp, ability, hint, hedgehogs, bossBar, bossBack, bossLabel };
     this.updateHud();
@@ -543,7 +619,7 @@ export class StageScene extends Phaser.Scene {
     this.hud.hedgehogs.setText(`Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}`);
     const showBoss = !!this.boss && this.boss.awake && !this.boss.dead;
     for (const o of [this.hud.bossBar, this.hud.bossBack, this.hud.bossLabel]) o.setVisible(showBoss);
-    if (this.boss && showBoss) this.hud.bossBar.width = 300 * Math.max(0, this.boss.hp / Boss.MAX_HP);
+    if (this.boss && showBoss) this.hud.bossBar.width = 300 * Math.max(0, this.boss.hp / this.boss.maxHp);
   }
 
   playerDied(): void {
@@ -552,7 +628,7 @@ export class StageScene extends Phaser.Scene {
     this.player.setVelocity(0, -400);
     this.player.body.checkCollision.none = true;
     this.banner('Ouch! Try again', 0xffffff);
-    this.time.delayedCall(1400, () => this.scene.restart({ level: this.levelIndex }));
+    this.time.delayedCall(1400, () => this.scene.restart({ world: this.worldIndex, level: this.levelIndex }));
   }
 
   private stageClear(): void {
@@ -563,13 +639,27 @@ export class StageScene extends Phaser.Scene {
     const { width, height } = this.scale;
     this.add.rectangle(0, 0, width, height, 0x1d1b33, 0.75).setOrigin(0).setScrollFactor(0).setDepth(120);
     const style = { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '48px', color: '#ffca28', align: 'center' };
-    const last = this.levelIndex === WORLD_1.length - 1;
-    this.add.text(width / 2, height / 2 - 60, last ? 'World 1 clear!' : 'Level clear!', style).setOrigin(0.5).setScrollFactor(0).setDepth(121);
+    const freed = recordFreed(this.freed, levelKey(this.worldIndex, this.levelIndex), this.hedgehogsFreed);
+    this.registry.set('freed', freed);
+    saveFreed(globalThis.localStorage, freed);
+    const lastLevel = this.levelIndex === this.world.levels.length - 1;
+    const lastWorld = this.worldIndex === WORLDS.length - 1;
+    let title = lastLevel ? `World ${this.worldIndex + 1} clear!` : 'Level clear!';
+    let story = `Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}`;
+    let next = lastLevel ? 'Press Space for the next world' : 'Press Space for the next level';
+    if (lastLevel && lastWorld) {
+      title = this.savedTokiro ? 'Tokiro is saved!' : 'Daltorko is beaten!';
+      story = this.savedTokiro
+        ? 'You freed every hedgehog and broke the spell on Tokiro.\nPolygonia is safe!'
+        : `Daltorko is beaten, but Tokiro is still an armadillo...\nFree every hedgehog (${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}) to save him.`;
+      next = 'Press Space to go back to the title';
+    }
+    this.add.text(width / 2, height / 2 - 70, title, style).setOrigin(0.5).setScrollFactor(0).setDepth(121);
     this.add
       .text(
         width / 2,
         height / 2 + 20,
-        `Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}\n\n${last ? 'Press Space to go back to the title' : 'Press Space for the next level'}`,
+        `${story}\n\n${next}`,
         { ...style, fontSize: '22px', color: '#ffffff', fontFamily: 'Arial, sans-serif' },
       )
       .setOrigin(0.5)

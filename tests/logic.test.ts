@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { regularPolygon, starPolygon } from '../src/logic/polygon';
 import { AbilityState } from '../src/logic/abilities';
 import { joinSegments, LevelError, parseLevel } from '../src/logic/level';
-import { WORLD_1 } from '../src/levels/world1';
+import { HEDGEHOGS_IN_GAME, WORLDS } from '../src/levels/index';
+import { finalBoss, type Freed, levelKey, loadFreed, recordFreed, saveFreed, totalFreed } from '../src/logic/progress';
 import { eighths, SONGS } from '../src/audio/songs';
 
 describe('regularPolygon', () => {
@@ -100,26 +101,86 @@ describe('joinSegments', () => {
   });
 });
 
-describe('World 1 levels', () => {
-  const levels = WORLD_1.map((l) => ({ name: l.name, lvl: parseLevel(l.map) }));
+describe.each(WORLDS.map((w, i) => [i + 1, w] as const))('World %i', (_n, world) => {
+  const levels = world.levels.map((l) => ({ def: l, lvl: parseLevel(l.map) }));
   const count = (lvl: ReturnType<typeof parseLevel>, kind: string) => lvl.spawns.filter((s) => s.kind === kind).length;
 
-  it('has three levels before the boss level', () => {
+  it('has three levels, then one boss level', () => {
     expect(levels).toHaveLength(4);
-    levels.slice(0, 3).forEach(({ lvl }) => expect(count(lvl, 'boss')).toBe(0));
+    levels.slice(0, 3).forEach(({ def, lvl }) => {
+      expect(count(lvl, 'boss')).toBe(0);
+      expect(def.boss).toBeUndefined();
+    });
     expect(count(levels[3].lvl, 'boss')).toBe(1);
+    expect(levels[3].def.boss).toBeDefined();
   });
 
-  it.each(WORLD_1.map((l) => l.name))('%s is 17 rows tall and has 2 or 3 hedgehogs', (name) => {
-    const { lvl } = levels.find((l) => l.name === name)!;
+  it.each(world.levels.map((l) => l.name))('%s is 17 rows tall with the right number of hedgehogs', (name) => {
+    const { def, lvl } = levels.find((l) => l.def.name === name)!;
     expect(lvl.rows).toBe(17);
-    expect(count(lvl, 'hedgehog')).toBeGreaterThanOrEqual(2);
-    expect(count(lvl, 'hedgehog')).toBeLessThanOrEqual(3);
+    const hogs = count(lvl, 'hedgehog');
+    if (def.boss === 'final') {
+      expect(hogs).toBe(0);
+    } else {
+      expect(hogs).toBeGreaterThanOrEqual(2);
+      expect(hogs).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it.each(world.levels.map((l) => l.name))('%s offers Fire before wood and Stone before cracked floors', (name) => {
+    const { lvl } = levels.find((l) => l.def.name === name)!;
+    const firstCol = (pred: (c: number) => boolean) => {
+      for (let c = 0; c < lvl.cols; c++) if (pred(c)) return c;
+      return Infinity;
+    };
+    const tileCol = (kind: string) => firstCol((c) => lvl.tiles.some((t) => t.col === c && t.kind === kind));
+    const spawnCol = (kind: string) => firstCol((c) => lvl.spawns.some((s) => s.col === c && s.kind === kind));
+    if (tileCol('wood') < Infinity) expect(spawnCol('braise')).toBeLessThan(tileCol('wood'));
+    if (tileCol('cracked') < Infinity) expect(Math.min(spawnCol('roc'), spawnCol('corruptRoc'))).toBeLessThan(tileCol('cracked'));
   });
 
   it('offers each ability enemy somewhere in the world', () => {
     const kinds = new Set(levels.flatMap(({ lvl }) => lvl.spawns.map((s) => s.kind)));
     for (const k of ['bing', 'roc', 'braise', 'yata', 'foudre', 'aero', 'feuillou'] as const) expect(kinds.has(k)).toBe(true);
+  });
+});
+
+describe('worlds', () => {
+  it('has four worlds with their themes, the last boss being the final battle', () => {
+    expect(WORLDS.map((w) => w.theme)).toEqual(['sunrise', 'graveyard', 'sunset', 'dark']);
+    expect(WORLDS.map((w) => w.levels[3].boss)).toEqual(['triangulo', 'skelocto', 'pentragon', 'final']);
+  });
+
+  it('counts every hedgehog before the final battle', () => {
+    expect(HEDGEHOGS_IN_GAME).toBeGreaterThanOrEqual(15 * 2);
+  });
+});
+
+describe('hedgehog progress', () => {
+  it('keeps the best count per level', () => {
+    let f: Freed = {};
+    f = recordFreed(f, levelKey(0, 0), 2);
+    f = recordFreed(f, levelKey(0, 0), 1);
+    f = recordFreed(f, levelKey(1, 2), 3);
+    expect(f).toEqual({ '1-1': 2, '2-3': 3 });
+    expect(totalFreed(f)).toBe(5);
+  });
+
+  it('picks Tokiro only when every hedgehog is freed', () => {
+    expect(finalBoss({ '1-1': 2 }, 3)).toBe('daltorko');
+    expect(finalBoss({ '1-1': 2, '1-2': 1 }, 3)).toBe('tokiro');
+  });
+
+  it('saves and loads, ignoring bad data', () => {
+    const data = new Map<string, string>();
+    const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    saveFreed(store, { '1-1': 2 });
+    expect(loadFreed(store)).toEqual({ '1-1': 2 });
+    data.set('polygonia-hedgehogs', '{"1-1": "x", "1-2": 3}');
+    expect(loadFreed(store)).toEqual({ '1-2': 3 });
+    data.set('polygonia-hedgehogs', 'not json');
+    expect(loadFreed(store)).toEqual({});
+    expect(loadFreed(undefined)).toEqual({});
   });
 });
 
@@ -138,7 +199,10 @@ describe('songs', () => {
     for (const pattern of Object.values(song.drums)) expect(pattern).toMatch(/^[x.]{16}$/);
   });
 
-  it('plays the boss song faster than the level song', () => {
-    expect(SONGS.boss.bpm).toBeGreaterThan(SONGS.stage.bpm);
+  it('plays the boss songs faster than every level song', () => {
+    for (const id of ['meadows', 'graveyard', 'dusk', 'shadow'] as const) {
+      expect(SONGS.boss.bpm).toBeGreaterThan(SONGS[id].bpm);
+      expect(SONGS.final.bpm).toBeGreaterThan(SONGS[id].bpm);
+    }
   });
 });

@@ -1,5 +1,6 @@
 /**
- * World 1: Trigon Meadows. Three short levels, then Triangulo's arena.
+ * World 1: Trigon Meadows, at sunrise. Three short levels, then Triangulo's arena.
+ * Legend for every world file:
  * Each segment is 30 columns x 17 rows; one character = one 32px tile.
  * Legend: # ground   = platform   W wood (burn with Fire)   C cracked (break with Stone)
  *         P start    D goal door  F food   h caged hedgehog
@@ -9,14 +10,8 @@
  * Creature designs and names are Maxime's.
  */
 import { joinSegments } from '../logic/level';
-
-export interface LevelDef {
-  name: string;
-  map: string[];
-}
-
-const SKY = '..............................';
-const GROUND = '##############################';
+import { GROUND, SKY } from './segments';
+import type { LevelDef } from './types';
 
 /** Start: learn to run, jump and strike. */
 const start = [
@@ -234,5 +229,5 @@ export const WORLD_1: LevelDef[] = [
   { name: 'Trigon Meadows', map: joinSegments([start, pit, fire, woodAlcove, crackedFloor, corrupted, end1]) },
   { name: 'Rocky Steps', map: joinSegments([stepsStart, highHedgehog, woodBox, crackedRoom, end2]) },
   { name: 'Spiky Pass', map: joinSegments([passStart, pitHedgehog, gauntlet, woodCrate, passEnd]) },
-  { name: "Triangulo's Arena", map: joinSegments([bossApproach, arena]) },
+  { name: "Triangulo's Arena", map: joinSegments([bossApproach, arena]), boss: 'triangulo' },
 ];

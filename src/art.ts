@@ -5,10 +5,19 @@
 import Phaser from 'phaser';
 import { ABILITIES, type AbilityId } from './logic/abilities';
 import { type Point, regularPolygon, starPolygon } from './logic/polygon';
+import type { ThemeId } from './levels/types';
 
 type Ctx = CanvasRenderingContext2D;
 
 const OUTLINE = '#1d1b33';
+
+/** Colours of each world. Tiles and backgrounds are drawn from these. */
+export const THEMES: Record<ThemeId, { grass: string; dirt: string; dirtDark: string; platform: string }> = {
+  sunrise: { grass: '#5fbf4a', dirt: '#a0673a', dirtDark: '#8a5530', platform: '#f4c542' },
+  graveyard: { grass: '#7d9a5c', dirt: '#6d5d4e', dirtDark: '#54473b', platform: '#b0aca4' },
+  sunset: { grass: '#e3a857', dirt: '#b8703e', dirtDark: '#94552c', platform: '#e57a44' },
+  dark: { grass: '#5b4a85', dirt: '#2c2244', dirtDark: '#1d1630', platform: '#6d5d93' },
+};
 
 function poly(ctx: Ctx, pts: Point[], fill: string, outline: string | null = OUTLINE, lineWidth = 2): void {
   ctx.beginPath();
@@ -123,20 +132,22 @@ export function buildTextures(scene: Phaser.Scene): void {
   make(scene, 'foot', 16, 14, (ctx) => poly(ctx, regularPolygon(6, 6, 8, 7, Math.PI / 6), '#ffd740'));
 
   // Tiles.
-  make(scene, 'tile-grass', 32, 32, (ctx) => {
-    rect(ctx, 0, 0, 32, 32, '#a0673a');
-    rect(ctx, 0, 0, 32, 10, '#5fbf4a');
-    for (let x = 0; x < 32; x += 8) poly(ctx, [{ x, y: 10 }, { x: x + 8, y: 10 }, { x: x + 4, y: 16 }], '#5fbf4a', null);
-    poly(ctx, [{ x: 6, y: 22 }, { x: 12, y: 28 }, { x: 2, y: 28 }], '#8a5530', null);
-  });
-  make(scene, 'tile-dirt', 32, 32, (ctx) => {
-    rect(ctx, 0, 0, 32, 32, '#a0673a');
-    poly(ctx, [{ x: 20, y: 6 }, { x: 28, y: 14 }, { x: 16, y: 14 }], '#8a5530', null);
-    poly(ctx, [{ x: 6, y: 20 }, { x: 12, y: 28 }, { x: 2, y: 28 }], '#8a5530', null);
-  });
-  make(scene, 'tile-platform', 32, 14, (ctx) => {
-    poly(ctx, [{ x: 0, y: 0 }, { x: 32, y: 0 }, { x: 28, y: 13 }, { x: 4, y: 13 }], '#f4c542');
-  });
+  for (const [theme, t] of Object.entries(THEMES)) {
+    make(scene, `tile-grass-${theme}`, 32, 32, (ctx) => {
+      rect(ctx, 0, 0, 32, 32, t.dirt);
+      rect(ctx, 0, 0, 32, 10, t.grass);
+      for (let x = 0; x < 32; x += 8) poly(ctx, [{ x, y: 10 }, { x: x + 8, y: 10 }, { x: x + 4, y: 16 }], t.grass, null);
+      poly(ctx, [{ x: 6, y: 22 }, { x: 12, y: 28 }, { x: 2, y: 28 }], t.dirtDark, null);
+    });
+    make(scene, `tile-dirt-${theme}`, 32, 32, (ctx) => {
+      rect(ctx, 0, 0, 32, 32, t.dirt);
+      poly(ctx, [{ x: 20, y: 6 }, { x: 28, y: 14 }, { x: 16, y: 14 }], t.dirtDark, null);
+      poly(ctx, [{ x: 6, y: 20 }, { x: 12, y: 28 }, { x: 2, y: 28 }], t.dirtDark, null);
+    });
+    make(scene, `tile-platform-${theme}`, 32, 14, (ctx) => {
+      poly(ctx, [{ x: 0, y: 0 }, { x: 32, y: 0 }, { x: 28, y: 13 }, { x: 4, y: 13 }], t.platform);
+    });
+  }
   make(scene, 'tile-wood', 32, 32, (ctx) => {
     rect(ctx, 0, 0, 32, 32, '#c98b4f');
     rect(ctx, 0, 10, 32, 2, '#8a5530');
@@ -285,6 +296,111 @@ export function buildTextures(scene: Phaser.Scene): void {
     poly(ctx, regularPolygon(5, 7, 80, 120), '#c0392b');
   });
 
+  // Skelocto, World 2 boss (Maxime): a dark purple cloud with a white skull and two white fists.
+  make(scene, 'skelocto', 140, 110, (ctx) => {
+    poly(ctx, [{ x: 20, y: 30 }, { x: 52, y: 6 }, { x: 104, y: 8 }, { x: 136, y: 36 }, { x: 130, y: 84 }, { x: 96, y: 106 }, { x: 34, y: 102 }, { x: 4, y: 70 }], '#3d2c4f', OUTLINE, 3);
+    poly(ctx, [{ x: 46, y: 26 }, { x: 94, y: 26 }, { x: 94, y: 66 }, { x: 46, y: 66 }], '#fafafa');
+    poly(ctx, [{ x: 54, y: 66 }, { x: 86, y: 66 }, { x: 86, y: 86 }, { x: 54, y: 86 }], '#fafafa');
+    for (const tx of [62, 70, 78]) rect(ctx, tx, 70, 2, 16, OUTLINE);
+    for (const ex of [52, 74]) {
+      rect(ctx, ex, 38, 14, 8, OUTLINE);
+      rect(ctx, ex + 4, 40, 6, 4, '#66bb6a');
+    }
+  });
+  make(scene, 'skelocto-hand', 30, 30, (ctx) => {
+    poly(ctx, [{ x: 3, y: 6 }, { x: 27, y: 6 }, { x: 27, y: 26 }, { x: 3, y: 26 }], '#fafafa');
+    for (const fx of [9, 15, 21]) rect(ctx, fx, 6, 2, 10, OUTLINE);
+  });
+  make(scene, 'bone', 26, 12, (ctx) => {
+    rect(ctx, 5, 4, 16, 4, '#fafafa');
+    poly(ctx, regularPolygon(4, 6, 5, 6, Math.PI / 4), '#fafafa');
+    poly(ctx, regularPolygon(4, 6, 21, 6, Math.PI / 4), '#fafafa');
+  });
+
+  // Pentragon, World 3 boss (Maxime): a long green dragon with a crown, made of a chain of pentagons.
+  make(scene, 'pentragon-head', 80, 64, (ctx) => {
+    poly(ctx, [{ x: 4, y: 26 }, { x: 30, y: 14 }, { x: 64, y: 16 }, { x: 76, y: 34 }, { x: 64, y: 54 }, { x: 30, y: 52 }, { x: 4, y: 40 }], '#7cb342', OUTLINE, 3);
+    for (const tx of [10, 18, 26, 34]) poly(ctx, [{ x: tx, y: 33 }, { x: tx + 6, y: 33 }, { x: tx + 3, y: 41 }], '#ffffff', null);
+    rect(ctx, 4, 32, 36, 2, OUTLINE);
+    rect(ctx, 44, 22, 10, 6, '#c62828');
+    rect(ctx, 47, 23, 4, 4, OUTLINE);
+    // The crown: grey band with a spike.
+    poly(ctx, [{ x: 46, y: 16 }, { x: 70, y: 18 }, { x: 70, y: 8 }, { x: 46, y: 6 }], '#bdbdbd');
+    poly(ctx, [{ x: 66, y: 8 }, { x: 78, y: 0 }, { x: 70, y: 12 }], '#e0e0e0');
+    for (const cx of [51, 57, 63]) rect(ctx, cx, 8, 2, 8, OUTLINE);
+  });
+  make(scene, 'pentragon-seg', 44, 44, (ctx) => {
+    poly(ctx, regularPolygon(5, 20, 22, 23), '#7cb342', OUTLINE, 3);
+    poly(ctx, regularPolygon(5, 10, 22, 25), '#c5e1a5', null);
+  });
+  make(scene, 'pentragon-claw', 24, 20, (ctx) => {
+    poly(ctx, [{ x: 2, y: 2 }, { x: 22, y: 2 }, { x: 18, y: 18 }, { x: 12, y: 10 }, { x: 6, y: 18 }], '#7cb342');
+  });
+  make(scene, 'fireball', 24, 24, (ctx) => {
+    poly(ctx, regularPolygon(6, 11, 12, 12), '#ff7043', '#ffd54f');
+    poly(ctx, regularPolygon(6, 5, 12, 12), '#ffd54f', null);
+  });
+
+  // Daltorko (Maxime): a grey cloak; when it comes off, his round blue head shows (corruption is round).
+  make(scene, 'daltorko-cloaked', 96, 112, (ctx) => {
+    poly(ctx, [{ x: 26, y: 46 }, { x: 70, y: 46 }, { x: 90, y: 110 }, { x: 6, y: 110 }], '#757575', OUTLINE, 3);
+    poly(ctx, [{ x: 48, y: 2 }, { x: 80, y: 22 }, { x: 74, y: 56 }, { x: 22, y: 56 }, { x: 16, y: 22 }], '#616161', OUTLINE, 3);
+    poly(ctx, [{ x: 30, y: 26 }, { x: 66, y: 26 }, { x: 62, y: 50 }, { x: 34, y: 50 }], '#1d1b33', null);
+    rect(ctx, 36, 34, 8, 5, '#d04bff');
+    rect(ctx, 52, 34, 8, 5, '#d04bff');
+  });
+  make(scene, 'daltorko', 96, 112, (ctx) => {
+    poly(ctx, [{ x: 26, y: 50 }, { x: 70, y: 50 }, { x: 90, y: 110 }, { x: 6, y: 110 }], '#757575', OUTLINE, 3);
+    ctx.beginPath();
+    ctx.ellipse(48, 32, 42, 26, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#1e64b4';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#d04bff';
+    ctx.stroke();
+    eyes(ctx, 48, 26, 14, 6, 8);
+    rect(ctx, 30, 40, 36, 3, OUTLINE);
+    poly(ctx, [{ x: 34, y: 42 }, { x: 40, y: 42 }, { x: 37, y: 50 }], '#ffffff', null);
+    poly(ctx, [{ x: 56, y: 42 }, { x: 62, y: 42 }, { x: 59, y: 50 }], '#ffffff', null);
+  });
+  make(scene, 'daltorko-hand', 22, 22, (ctx) => corruptedBody(ctx, 11, 11, 8, '#1e64b4'));
+  make(scene, 'orb', 22, 22, (ctx) => corruptedBody(ctx, 11, 11, 8, '#6a1b9a'));
+
+  // Tokiro the armadillo (Maxime): a brown banded shell over a pale body, pink ear, floating grey feet.
+  make(scene, 'tokiro-armadillo', 100, 70, (ctx) => {
+    poly(ctx, [{ x: 84, y: 44 }, { x: 98, y: 30 }, { x: 90, y: 46 }], '#bdbdbd');
+    poly(ctx, [{ x: 20, y: 30 }, { x: 34, y: 10 }, { x: 74, y: 8 }, { x: 90, y: 30 }, { x: 88, y: 50 }, { x: 22, y: 50 }], '#8d4a2a', OUTLINE, 3);
+    for (const bx of [38, 52, 66]) rect(ctx, bx, 10, 3, 40, '#5d2f1a');
+    poly(ctx, [{ x: 2, y: 40 }, { x: 10, y: 24 }, { x: 26, y: 26 }, { x: 28, y: 46 }, { x: 12, y: 50 }], '#e0e0e0');
+    poly(ctx, [{ x: 14, y: 26 }, { x: 18, y: 6 }, { x: 24, y: 26 }], '#f48fb1');
+    rect(ctx, 10, 32, 5, 6, OUTLINE);
+    rect(ctx, 2, 38, 4, 3, '#2e7d32');
+    for (const fx of [26, 44, 62, 78]) poly(ctx, [{ x: fx, y: 58 }, { x: fx + 12, y: 58 }, { x: fx + 10, y: 68 }, { x: fx + 2, y: 68 }], '#bdbdbd');
+  });
+  // Curled up, Daltorko's spell makes the shell perfectly round.
+  make(scene, 'tokiro-ball', 64, 64, (ctx) => {
+    corruptedBody(ctx, 32, 32, 28, '#8d4a2a');
+    ctx.strokeStyle = '#5d2f1a';
+    ctx.lineWidth = 3;
+    for (const off of [-12, 0, 12]) {
+      ctx.beginPath();
+      ctx.moveTo(32 + off, 6);
+      ctx.lineTo(32 + off, 58);
+      ctx.stroke();
+    }
+  });
+
+  // The dark world's light: black everywhere except an octagon of light around Kenshya.
+  make(scene, 'darkness', 1920, 1080, (ctx) => {
+    ctx.fillStyle = 'rgba(4,2,12,0.9)';
+    ctx.fillRect(0, 0, 1920, 1080);
+    ctx.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 6; i++) {
+      poly(ctx, regularPolygon(8, 230 - i * 25, 960, 540, Math.PI / 8), `rgba(0,0,0,${0.25 + i * 0.13})`, null);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  });
+
   // Ability shards dropped by defeated enemies.
   for (const id of Object.keys(ABILITIES) as AbilityId[]) {
     if (id === 'none') continue;
@@ -358,32 +474,121 @@ export function buildTextures(scene: Phaser.Scene): void {
   make(scene, 'hp-empty', 18, 18, (ctx) => poly(ctx, regularPolygon(6, 8, 9, 9, Math.PI / 6), 'rgba(0,0,0,0.4)', '#ffffff'));
 }
 
-/** Draws the parallax background: sky, far triangle mountains and polygon clouds. */
-export function drawBackground(scene: Phaser.Scene, worldWidth: number, worldHeight: number): void {
-  const { width, height } = scene.scale;
-  scene.add.rectangle(0, 0, width, height, 0x8fd3ff).setOrigin(0).setScrollFactor(0).setDepth(-30);
-  scene.add.rectangle(0, height * 0.55, width, height * 0.45, 0xbfe6ff).setOrigin(0).setScrollFactor(0).setDepth(-29);
+type G = Phaser.GameObjects.Graphics;
+const fillPoly = (g: G, pts: Point[]) => g.fillPoints(pts as unknown as Phaser.Math.Vector2[], true);
 
-  const far = scene.add.graphics().setScrollFactor(0.2).setDepth(-20);
-  far.fillStyle(0x7e9cc9);
-  for (let x = -100; x < worldWidth * 0.2 + width; x += 220) {
-    far.fillTriangle(x, worldHeight - 120, x + 160, 170 + ((x * 7) % 90), x + 320, worldHeight - 120);
+/** Sky colours from top to bottom, drawn as flat horizontal bands (no gradients). */
+const SKIES: Record<ThemeId, number[]> = {
+  sunrise: [0x7fb8f0, 0xa8cdf2, 0xf7c7a3, 0xffd9a0],
+  graveyard: [0xa9c6d8, 0xbfd4e0, 0xd3e0e6, 0xe2e9ec],
+  sunset: [0x4a2f7a, 0x8e3f7f, 0xe0604a, 0xff9a4a, 0xffc35c],
+  dark: [0x07050f, 0x0d0a1a, 0x140f26, 0x1a1330],
+};
+
+/**
+ * Draws the parallax background of a world: sky bands, a far layer, a near layer and a sky layer.
+ * Sunrise: low sun and green hills. Graveyard: tombstones and bare trees by day.
+ * Sunset: a big setting sun, dragon peaks and Pentragon's silhouette. Dark: spires and Daltorko's castle.
+ */
+export function drawBackground(scene: Phaser.Scene, worldWidth: number, worldHeight: number, theme: ThemeId = 'sunrise'): void {
+  const { width, height } = scene.scale;
+  const bands = SKIES[theme];
+  const bandH = Math.ceil(height / bands.length);
+  bands.forEach((c, i) => scene.add.rectangle(0, i * bandH, width, bandH + 1, c).setOrigin(0).setScrollFactor(0).setDepth(-30));
+
+  // The sun (or nothing, in the dark world), fixed in the sky.
+  const sky = scene.add.graphics().setScrollFactor(0).setDepth(-28);
+  if (theme === 'sunrise') {
+    sky.fillStyle(0xffe082);
+    fillPoly(sky, regularPolygon(8, 60, width * 0.75, height * 0.4, Math.PI / 8));
+    sky.fillStyle(0xfff3c4);
+    fillPoly(sky, regularPolygon(8, 42, width * 0.75, height * 0.4, Math.PI / 8));
+  } else if (theme === 'graveyard') {
+    sky.fillStyle(0xfff8e1);
+    fillPoly(sky, regularPolygon(8, 34, width * 0.2, 80, Math.PI / 8));
+  } else if (theme === 'sunset') {
+    sky.fillStyle(0xff7043);
+    fillPoly(sky, regularPolygon(8, 110, width * 0.5, height * 0.78, Math.PI / 8));
+    sky.fillStyle(0xffca28);
+    fillPoly(sky, regularPolygon(8, 80, width * 0.5, height * 0.78, Math.PI / 8));
+  } else {
+    // Stars are small diamonds; Daltorko's circular meteor glows in the dark sky.
+    sky.fillStyle(0xffffff, 0.5);
+    for (let i = 0; i < 40; i++) fillPoly(sky, regularPolygon(4, 1 + (i % 3), (i * 211) % width, (i * 97) % (height * 0.6)));
+    sky.fillStyle(0x9c27b0, 0.6);
+    sky.fillCircle(width * 0.8, 70, 26);
+    sky.lineStyle(3, 0xd04bff, 0.8);
+    sky.strokeCircle(width * 0.8, 70, 26);
   }
+
+  const farColor = { sunrise: 0x9a8fc9, graveyard: 0x8a9aa8, sunset: 0x6e3358, dark: 0x1f1838 }[theme];
+  const midColor = { sunrise: 0x6fbf73, graveyard: 0x6f8466, sunset: 0xb5653c, dark: 0x2a2148 }[theme];
+  const far = scene.add.graphics().setScrollFactor(0.2).setDepth(-20);
+  far.fillStyle(farColor);
+  for (let x = -100; x < worldWidth * 0.2 + width; x += 220) {
+    if (theme === 'dark') {
+      // Thin black spires.
+      fillPoly(far, [{ x, y: worldHeight - 100 }, { x: x + 40, y: 120 + ((x * 7) % 120) }, { x: x + 80, y: worldHeight - 100 }]);
+    } else {
+      const peak = theme === 'sunset' ? 120 + ((x * 7) % 70) : 170 + ((x * 7) % 90);
+      far.fillTriangle(x, worldHeight - 120, x + 160, peak, x + 320, worldHeight - 120);
+    }
+  }
+  if (theme === 'dark') {
+    // Daltorko's floating castle: towers made of rectangles and triangle roofs on a floating rock.
+    const cx = width * 0.6;
+    far.fillStyle(0x2d2250);
+    fillPoly(far, [{ x: cx - 120, y: 230 }, { x: cx + 120, y: 230 }, { x: cx + 60, y: 290 }, { x: cx, y: 320 }, { x: cx - 60, y: 290 }]);
+    for (const [dx, h] of [[-90, 70], [-40, 110], [10, 140], [60, 90]]) {
+      far.fillRect(cx + dx, 230 - h, 34, h);
+      fillPoly(far, [{ x: cx + dx - 6, y: 230 - h }, { x: cx + dx + 17, y: 230 - h - 34 }, { x: cx + dx + 40, y: 230 - h }]);
+    }
+    far.fillStyle(0xd04bff, 0.7);
+    for (const [dx, h] of [[-40, 90], [10, 110]]) far.fillRect(cx + dx + 12, 230 - h, 10, 14);
+  }
+  if (theme === 'sunset') {
+    // Pentragon's silhouette crosses the sky: a chain of pentagons.
+    const dragon = scene.add.graphics().setScrollFactor(0.1).setDepth(-26);
+    dragon.fillStyle(0x3b1f3f);
+    for (let i = 0; i < 9; i++) {
+      const x = 200 + i * 22;
+      const y = 110 + Math.sin(i / 1.4) * 18;
+      fillPoly(dragon, regularPolygon(5, 16 - i, x, y, Math.PI / 2));
+    }
+    fillPoly(dragon, [{ x: 160, y: 100 }, { x: 190, y: 96 }, { x: 196, y: 116 }, { x: 156, y: 116 }]);
+  }
+
   const mid = scene.add.graphics().setScrollFactor(0.5).setDepth(-15);
-  mid.fillStyle(0x6fbf73);
+  mid.fillStyle(midColor);
   for (let x = -80; x < worldWidth * 0.5 + width; x += 150) {
     mid.fillTriangle(x, worldHeight - 60, x + 110, 290 + ((x * 13) % 60), x + 220, worldHeight - 60);
   }
-  const clouds = scene.add.graphics().setScrollFactor(0.3).setDepth(-25);
-  clouds.fillStyle(0xffffff, 0.9);
-  for (let x = 60; x < worldWidth * 0.3 + width; x += 340) {
-    const y = 60 + ((x * 17) % 90);
-    clouds.fillPoints(
-      [
-        { x, y: y + 24 }, { x: x + 20, y }, { x: x + 90, y }, { x: x + 110, y: y + 24 },
-      ] as unknown as Phaser.Math.Vector2[],
-      true,
-    );
+  if (theme === 'graveyard') {
+    // Tombstones (pentagons with a flat base) and bare trees made of triangles.
+    const stones = scene.add.graphics().setScrollFactor(0.7).setDepth(-12);
+    for (let x = 0; x < worldWidth * 0.7 + width; x += 90) {
+      const base = worldHeight - 80 - ((x * 11) % 30);
+      stones.fillStyle(0x9e9e9e);
+      fillPoly(stones, [{ x, y: base }, { x, y: base - 36 }, { x: x + 14, y: base - 48 }, { x: x + 28, y: base - 36 }, { x: x + 28, y: base }]);
+      stones.fillStyle(0x757575);
+      stones.fillRect(x + 12, base - 38, 4, 18);
+      stones.fillRect(x + 7, base - 32, 14, 4);
+      if ((x / 90) % 4 === 1) {
+        stones.fillStyle(0x4e3b31);
+        fillPoly(stones, [{ x: x + 50, y: base }, { x: x + 56, y: base - 110 }, { x: x + 62, y: base }]);
+        fillPoly(stones, [{ x: x + 56, y: base - 70 }, { x: x + 86, y: base - 100 }, { x: x + 58, y: base - 60 }]);
+        fillPoly(stones, [{ x: x + 56, y: base - 50 }, { x: x + 28, y: base - 84 }, { x: x + 55, y: base - 42 }]);
+      }
+    }
+  }
+  if (theme !== 'dark') {
+    const clouds = scene.add.graphics().setScrollFactor(0.3).setDepth(-25);
+    const cloudColor = { sunrise: 0xffe9d6, graveyard: 0xf5f5f5, sunset: 0xffb38a, dark: 0 }[theme];
+    clouds.fillStyle(cloudColor, 0.9);
+    for (let x = 60; x < worldWidth * 0.3 + width; x += 340) {
+      const y = 60 + ((x * 17) % 90);
+      fillPoly(clouds, [{ x, y: y + 24 }, { x: x + 20, y }, { x: x + 90, y }, { x: x + 110, y: y + 24 }]);
+    }
   }
 }
 
