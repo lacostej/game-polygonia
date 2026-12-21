@@ -59,25 +59,31 @@ function make(scene: Phaser.Scene, key: string, w: number, h: number, draw: (ctx
 }
 
 export function buildTextures(scene: Phaser.Scene): void {
-  // Kenshya: a hexagon body, one texture per ability colour.
+  // Kenshya (Maxime's design): a yellow square with sleepy eyes and a small open mouth.
+  // The copied ability shows as a coloured crest on top.
   for (const id of Object.keys(ABILITIES) as AbilityId[]) {
     const a = ABILITIES[id];
-    make(scene, `kenshya-${id}`, 44, 44, (ctx) => {
-      poly(ctx, regularPolygon(6, 20, 22, 22, Math.PI / 6), hex(a.color));
-      // A small crest shows the copied shape.
-      if (id !== 'none') poly(ctx, regularPolygon(a.sides, 7, 22, 6), '#ffffff');
-      eyes(ctx, 26, 21, 5);
+    make(scene, `kenshya-${id}`, 44, 48, (ctx) => {
+      if (id !== 'none') poly(ctx, regularPolygon(a.sides, 9, 22, 10), hex(a.color), OUTLINE);
+      poly(ctx, [{ x: 5, y: 12 }, { x: 39, y: 12 }, { x: 39, y: 46 }, { x: 5, y: 46 }], '#ffd740');
+      // Sleepy eyes: rectangles with a flat lid line.
+      for (const ex of [17, 30]) {
+        rect(ctx, ex - 4, 23, 8, 6, '#ffffff');
+        rect(ctx, ex - 2, 25, 4, 4, OUTLINE);
+        rect(ctx, ex - 5, 22, 10, 2, OUTLINE);
+      }
+      poly(ctx, [{ x: 21, y: 35 }, { x: 27, y: 35 }, { x: 24, y: 39 }], '#c2185b', OUTLINE, 1);
     });
   }
+  // Stone form: Kenshya curled into a grey rock (an uneven hexagon).
   make(scene, 'kenshya-stoneform', 48, 48, (ctx) => {
-    poly(ctx, [{ x: 4, y: 8 }, { x: 44, y: 8 }, { x: 46, y: 46 }, { x: 2, y: 46 }], '#8d8d8d');
-    poly(ctx, [{ x: 12, y: 2 }, { x: 36, y: 2 }, { x: 44, y: 8 }, { x: 4, y: 8 }], '#b5b5b5');
-    eyes(ctx, 24, 26, 7, 5, 4);
+    poly(ctx, [{ x: 4, y: 46 }, { x: 2, y: 24 }, { x: 14, y: 6 }, { x: 34, y: 4 }, { x: 46, y: 22 }, { x: 44, y: 46 }], '#8d8d8d');
+    poly(ctx, [{ x: 14, y: 6 }, { x: 34, y: 4 }, { x: 30, y: 14 }, { x: 16, y: 14 }], '#b5b5b5', null);
+    rect(ctx, 16, 26, 5, 3, OUTLINE);
+    rect(ctx, 28, 26, 5, 3, OUTLINE);
   });
-  make(scene, 'hand', 14, 14, (ctx) => poly(ctx, regularPolygon(4, 6, 7, 7), '#ffffff'));
-  make(scene, 'foot', 18, 12, (ctx) =>
-    poly(ctx, [{ x: 2, y: 10 }, { x: 4, y: 2 }, { x: 14, y: 2 }, { x: 16, y: 10 }], '#ff5c8a'),
-  );
+  make(scene, 'hand', 14, 14, (ctx) => poly(ctx, regularPolygon(6, 6, 7, 7, Math.PI / 6), '#ffd740'));
+  make(scene, 'foot', 16, 14, (ctx) => poly(ctx, regularPolygon(6, 6, 8, 7, Math.PI / 6), '#ffd740'));
 
   // Tiles.
   make(scene, 'tile-grass', 32, 32, (ctx) => {
@@ -117,10 +123,16 @@ export function buildTextures(scene: Phaser.Scene): void {
 
   // Enemies. Each draws its healthy form, then a corrupted form with a circle.
   const enemyArt: Record<string, { w: number; h: number; draw: (ctx: Ctx) => void }> = {
-    wobbit: {
-      w: 32, h: 32, draw: (ctx) => {
-        poly(ctx, regularPolygon(4, 20, 16, 18, Math.PI / 4), '#9575cd');
-        eyes(ctx, 16, 16, 5);
+    // Les Trissos (Maxime): tall red triangle, one triangle eye, fangs, triangle feet.
+    trissos: {
+      w: 32, h: 40, draw: (ctx) => {
+        poly(ctx, [{ x: 16, y: 1 }, { x: 30, y: 34 }, { x: 2, y: 34 }], '#c0392b');
+        poly(ctx, [{ x: 11, y: 16 }, { x: 21, y: 16 }, { x: 16, y: 24 }], '#ffffff', OUTLINE, 1);
+        rect(ctx, 15, 17, 2, 4, OUTLINE);
+        poly(ctx, [{ x: 11, y: 28 }, { x: 14, y: 28 }, { x: 12.5, y: 32 }], '#ffffff', null);
+        poly(ctx, [{ x: 18, y: 28 }, { x: 21, y: 28 }, { x: 19.5, y: 32 }], '#ffffff', null);
+        poly(ctx, [{ x: 6, y: 34 }, { x: 10, y: 34 }, { x: 8, y: 39 }], '#c0392b', OUTLINE, 1);
+        poly(ctx, [{ x: 22, y: 34 }, { x: 26, y: 34 }, { x: 24, y: 39 }], '#c0392b', OUTLINE, 1);
       },
     },
     flapgon: {
@@ -131,24 +143,52 @@ export function buildTextures(scene: Phaser.Scene): void {
         eyes(ctx, 17, 17, 4);
       },
     },
-    shardling: {
-      w: 36, h: 34, draw: (ctx) => {
-        poly(ctx, regularPolygon(3, 20, 18, 22), hex(ABILITIES.blade.color));
-        eyes(ctx, 18, 22, 4, 3, 7);
+    // Bing (Maxime): a bomb body (octagon) with a shield and a sword. Gives Warrior.
+    bing: {
+      w: 44, h: 36, draw: (ctx) => {
+        poly(ctx, regularPolygon(8, 13, 22, 21, Math.PI / 8), '#757575');
+        ctx.strokeStyle = '#ffd740';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(22, 21); ctx.lineTo(22, 30);
+        ctx.moveTo(22, 21); ctx.lineTo(14, 16);
+        ctx.moveTo(22, 21); ctx.lineTo(30, 16);
+        ctx.stroke();
+        rect(ctx, 20, 4, 4, 5, '#c62828');
+        poly(ctx, [{ x: 1, y: 12 }, { x: 11, y: 12 }, { x: 11, y: 24 }, { x: 6, y: 32 }, { x: 1, y: 24 }], '#c62828');
+        poly(ctx, [{ x: 3, y: 14 }, { x: 9, y: 14 }, { x: 9, y: 23 }, { x: 6, y: 28 }, { x: 3, y: 23 }], '#1e88e5', null);
+        poly(ctx, [{ x: 38, y: 2 }, { x: 41, y: 2 }, { x: 41, y: 24 }, { x: 38, y: 24 }], '#cfd8dc');
+        rect(ctx, 35, 24, 9, 3, '#5d4037');
+        rect(ctx, 38, 27, 3, 6, '#5d4037');
+        eyes(ctx, 22, 19, 4, 3, 5);
       },
     },
-    blokk: {
-      w: 40, h: 40, draw: (ctx) => {
-        poly(ctx, [{ x: 2, y: 4 }, { x: 38, y: 4 }, { x: 38, y: 38 }, { x: 2, y: 38 }], hex(ABILITIES.stone.color));
-        rect(ctx, 6, 14, 28, 3, OUTLINE);
-        eyes(ctx, 20, 24, 7, 5, 6);
+    // Roc (Maxime): a small grey rock. Gives Stone.
+    roc: {
+      w: 40, h: 30, draw: (ctx) => {
+        poly(ctx, [{ x: 2, y: 28 }, { x: 4, y: 14 }, { x: 14, y: 3 }, { x: 28, y: 4 }, { x: 37, y: 15 }, { x: 38, y: 28 }], '#8d8d8d');
+        poly(ctx, [{ x: 14, y: 3 }, { x: 28, y: 4 }, { x: 25, y: 10 }, { x: 16, y: 10 }], '#b0b0b0', null);
+        rect(ctx, 14, 17, 4, 3, OUTLINE);
+        rect(ctx, 23, 17, 4, 3, OUTLINE);
       },
     },
-    flarepent: {
-      w: 36, h: 36, draw: (ctx) => {
-        poly(ctx, regularPolygon(5, 16, 18, 20), hex(ABILITIES.fire.color));
-        poly(ctx, regularPolygon(3, 7, 18, 6), '#ffd54f');
-        eyes(ctx, 18, 20, 4);
+    // Braise (Maxime): a red flame of spikes on a blue base, with flame hands. Gives Fire.
+    braise: {
+      w: 44, h: 40, draw: (ctx) => {
+        const flame = [
+          { x: 8, y: 38 }, { x: 8, y: 18 }, { x: 12, y: 24 }, { x: 16, y: 6 }, { x: 20, y: 20 },
+          { x: 24, y: 1 }, { x: 28, y: 18 }, { x: 32, y: 8 }, { x: 34, y: 24 }, { x: 37, y: 16 }, { x: 37, y: 38 },
+        ];
+        poly(ctx, flame, '#e8562a');
+        rect(ctx, 8, 35, 29, 3, '#1e88e5');
+        rect(ctx, 15, 24, 5, 5, '#ffffff');
+        rect(ctx, 26, 24, 5, 5, '#ffffff');
+        rect(ctx, 16, 26, 3, 3, OUTLINE);
+        rect(ctx, 27, 26, 3, 3, OUTLINE);
+        poly(ctx, [{ x: 16, y: 31 }, { x: 19, y: 33 }, { x: 22, y: 31 }, { x: 25, y: 33 }, { x: 29, y: 31 }, { x: 29, y: 34 }, { x: 16, y: 34 }], '#7f1d1d', null);
+        for (const hx of [1, 39]) {
+          poly(ctx, [{ x: hx, y: 34 }, { x: hx, y: 26 }, { x: hx + 2, y: 30 }, { x: hx + 4, y: 24 }, { x: hx + 4, y: 34 }], '#e8562a', OUTLINE, 1);
+        }
       },
     },
     spikey: {
@@ -166,19 +206,19 @@ export function buildTextures(scene: Phaser.Scene): void {
     });
   }
 
-  // Mini-boss: a giant Blokk whose head has turned into a circle.
-  make(scene, 'boss', 100, 104, (ctx) => {
-    poly(ctx, [{ x: 4, y: 44 }, { x: 96, y: 44 }, { x: 96, y: 102 }, { x: 4, y: 102 }], '#7d7d7d', OUTLINE, 3);
-    rect(ctx, 14, 60, 72, 5, OUTLINE);
-    ctx.beginPath();
-    ctx.arc(50, 30, 28, 0, Math.PI * 2);
-    ctx.fillStyle = '#2a0f3d';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#d04bff';
-    ctx.stroke();
-    rect(ctx, 36, 22, 8, 12, '#d04bff');
-    rect(ctx, 56, 22, 8, 12, '#d04bff');
+  // Triangulo, World 1 boss (Maxime's design): a red triangle with a triangle eye and teeth,
+  // floating red pentagon hands and feet (round in the drawing, made polygons here).
+  make(scene, 'triangulo', 120, 128, (ctx) => {
+    poly(ctx, [{ x: 60, y: 2 }, { x: 104, y: 112 }, { x: 16, y: 112 }], '#c0392b', OUTLINE, 3);
+    poly(ctx, [{ x: 60, y: 34 }, { x: 74, y: 62 }, { x: 46, y: 62 }], '#ffffff', OUTLINE, 2);
+    poly(ctx, [{ x: 60, y: 42 }, { x: 67, y: 58 }, { x: 53, y: 58 }], '#2e7d32', null);
+    rect(ctx, 58, 48, 4, 8, OUTLINE);
+    rect(ctx, 44, 78, 32, 14, '#5d1010');
+    for (const tx of [46, 54, 62, 70]) poly(ctx, [{ x: tx, y: 78 }, { x: tx + 6, y: 78 }, { x: tx + 3, y: 86 }], '#ffffff', null);
+    poly(ctx, regularPolygon(5, 7, 8, 64), '#c0392b');
+    poly(ctx, regularPolygon(5, 7, 112, 64), '#c0392b');
+    poly(ctx, regularPolygon(5, 7, 40, 120), '#c0392b');
+    poly(ctx, regularPolygon(5, 7, 80, 120), '#c0392b');
   });
 
   // Ability shards dropped by defeated enemies.

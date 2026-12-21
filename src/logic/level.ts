@@ -4,14 +4,14 @@ export const TILE = 32;
 
 export type TileKind = 'ground' | 'platform' | 'wood' | 'cracked';
 export type SpawnKind =
-  | 'wobbit'
+  | 'trissos'
   | 'flapgon'
-  | 'shardling'
-  | 'blokk'
-  | 'flarepent'
+  | 'bing'
+  | 'roc'
+  | 'braise'
   | 'spikey'
-  | 'corruptShardling'
-  | 'corruptBlokk'
+  | 'corruptBing'
+  | 'corruptRoc'
   | 'boss'
   | 'food'
   | 'hedgehog';
@@ -24,14 +24,14 @@ export const TILE_CHARS: Record<string, TileKind> = {
 };
 
 export const SPAWN_CHARS: Record<string, SpawnKind> = {
-  w: 'wobbit',
+  t: 'trissos',
   f: 'flapgon',
-  s: 'shardling',
-  b: 'blokk',
-  p: 'flarepent',
+  g: 'bing',
+  r: 'roc',
+  e: 'braise',
   '^': 'spikey',
-  S: 'corruptShardling',
-  B: 'corruptBlokk',
+  G: 'corruptBing',
+  R: 'corruptRoc',
   M: 'boss',
   F: 'food',
   h: 'hedgehog',
@@ -87,8 +87,8 @@ export function parseLevel(map: string[]): ParsedLevel {
       if (ch === 'P') {
         if (start) throw new LevelError('Map has more than one start (P)');
         start = { col, row };
-      } else if (ch === 'G') {
-        if (goal) throw new LevelError('Map has more than one goal (G)');
+      } else if (ch === 'D') {
+        if (goal) throw new LevelError('Map has more than one goal (D)');
         goal = { col, row };
       } else if (TILE_CHARS[ch]) {
         tiles.push({ col, row, kind: TILE_CHARS[ch] });
@@ -101,6 +101,6 @@ export function parseLevel(map: string[]): ParsedLevel {
   });
 
   if (!start) throw new LevelError('Map has no start (P)');
-  if (!goal) throw new LevelError('Map has no goal (G)');
+  if (!goal) throw new LevelError('Map has no goal (D)');
   return { cols, rows: map.length, tiles, spawns, start, goal };
 }

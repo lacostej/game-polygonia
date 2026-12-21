@@ -21,14 +21,14 @@ interface Strike {
 }
 
 const ENEMY_SPAWNS: Partial<Record<SpawnKind, { kind: EnemyKind; corrupted: boolean }>> = {
-  wobbit: { kind: 'wobbit', corrupted: false },
+  trissos: { kind: 'trissos', corrupted: false },
   flapgon: { kind: 'flapgon', corrupted: false },
-  shardling: { kind: 'shardling', corrupted: false },
-  blokk: { kind: 'blokk', corrupted: false },
-  flarepent: { kind: 'flarepent', corrupted: false },
+  bing: { kind: 'bing', corrupted: false },
+  roc: { kind: 'roc', corrupted: false },
+  braise: { kind: 'braise', corrupted: false },
   spikey: { kind: 'spikey', corrupted: false },
-  corruptShardling: { kind: 'shardling', corrupted: true },
-  corruptBlokk: { kind: 'blokk', corrupted: true },
+  corruptBing: { kind: 'bing', corrupted: true },
+  corruptRoc: { kind: 'roc', corrupted: true },
 };
 
 const SHARD_LIFETIME_MS = 6000;
@@ -151,7 +151,7 @@ export class StageScene extends Phaser.Scene {
         if (enemySpawn.kind === 'flapgon') e.body.setAllowGravity(false);
         if (enemySpawn.kind === 'spikey') e.body.setAllowGravity(false);
       } else if (s.kind === 'boss') {
-        this.boss = new Boss(this, cx, bottom - 52);
+        this.boss = new Boss(this, cx, bottom - 60);
         this.enemies.add(this.boss);
       } else if (s.kind === 'food') {
         const f = this.pickups.create(cx, bottom - 16, 'food') as Phaser.Physics.Arcade.Image;
@@ -277,7 +277,7 @@ export class StageScene extends Phaser.Scene {
     }
   }
 
-  spawnStrike(p: Player, kind: 'palm' | 'blade', air: boolean): void {
+  spawnStrike(p: Player, kind: 'palm' | 'sword', air: boolean): void {
     const f = p.facing;
     let w: number, h: number, offsetX: number, offsetY: number, damage: number;
     if (kind === 'palm') {
@@ -297,7 +297,7 @@ export class StageScene extends Phaser.Scene {
       until: this.time.now + (kind === 'palm' ? 150 : 180),
       hit: new Set(),
     };
-    if (kind === 'blade') {
+    if (kind === 'sword') {
       strike.image = this.add.image(0, 0, 'slash').setDepth(25).setFlipX(f < 0).setAngle(air ? -f * 50 : 0);
     }
     this.strikes.push(strike);
@@ -341,7 +341,7 @@ export class StageScene extends Phaser.Scene {
   }
 
   onBossAwake(): void {
-    this.banner('Corrupted Blokk!', 0xd04bff);
+    this.banner('Triangulo!', 0xe53935);
     this.updateHud();
   }
 
@@ -443,8 +443,8 @@ export class StageScene extends Phaser.Scene {
     const bx = this.scale.width / 2 - 150;
     const by = this.scale.height - 34;
     const bossBack = this.add.rectangle(bx, by, 300, 14, 0x000000, 0.5).setOrigin(0, 0.5).setScrollFactor(0).setDepth(100);
-    const bossBar = this.add.rectangle(bx, by, 300, 14, 0xd04bff).setOrigin(0, 0.5).setScrollFactor(0).setDepth(101);
-    const bossLabel = this.add.text(this.scale.width / 2, by - 22, 'Corrupted Blokk', { ...style, fontSize: '14px' })
+    const bossBar = this.add.rectangle(bx, by, 300, 14, 0xe53935).setOrigin(0, 0.5).setScrollFactor(0).setDepth(101);
+    const bossLabel = this.add.text(this.scale.width / 2, by - 22, 'Triangulo', { ...style, fontSize: '14px' })
       .setOrigin(0.5).setScrollFactor(0).setDepth(100);
     this.hud = { hp, ability, hint, hedgehogs, bossBar, bossBack, bossLabel };
     this.updateHud();

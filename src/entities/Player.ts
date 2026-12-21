@@ -14,7 +14,7 @@ export const PLAYER = {
 };
 
 /**
- * Kenshya: a hexagon with floating hands and feet (no limbs).
+ * Kenshya (Maxime's design): a yellow square with floating hands and feet (no limbs).
  * Movement lives here; attacks are created by the scene so they can hit enemies and tiles.
  */
 export class Player extends Phaser.Physics.Arcade.Sprite {
@@ -60,7 +60,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.body.setSize(40, 42).setOffset(4, 5);
     } else {
       this.setTexture(`kenshya-${this.abilities.current}`);
-      this.body.setSize(30, 38).setOffset(7, 5);
+      this.body.setSize(32, 34).setOffset(6, 12);
     }
   }
 
@@ -127,9 +127,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.stage.spawnFlame(this.x + this.facing * 20, this.y - 2, this.facing);
       }
     } else if (attackPressed && time >= this.attackReadyAt) {
-      if (ability === 'blade') {
+      if (ability === 'warrior') {
         this.attackReadyAt = time + 250;
-        this.stage.spawnStrike(this, 'blade', !this.onGround);
+        this.stage.spawnStrike(this, 'sword', !this.onGround);
       } else if (ability === 'none') {
         this.attackReadyAt = time + 350;
         this.strikeUntil = time + 150;
@@ -149,10 +149,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const step = moving ? Math.sin(time / 60) * 4 : 0;
     const striking = time < this.strikeUntil;
     const [back, front] = this.hands;
-    front.setPosition(this.x + this.facing * (striking ? 30 : 20), this.y + 2 + bob);
-    back.setPosition(this.x - this.facing * 20, this.y + 4 - bob);
-    this.feet[0].setPosition(this.x - 9 + step, this.y + 24).setFlipX(this.facing < 0);
-    this.feet[1].setPosition(this.x + 9 - step, this.y + 24).setFlipX(this.facing < 0);
+    front.setPosition(this.x + this.facing * (striking ? 34 : 24), this.y + 6 + bob);
+    back.setPosition(this.x - this.facing * 24, this.y + 8 - bob);
+    this.feet[0].setPosition(this.x - 10 + step, this.y + 25).setFlipX(this.facing < 0);
+    this.feet[1].setPosition(this.x + 10 - step, this.y + 25).setFlipX(this.facing < 0);
     for (const limb of [...this.hands, ...this.feet]) limb.setVisible(show).setAlpha(this.alpha);
   }
 

@@ -1,6 +1,6 @@
 /** Copy-ability data and the rules for gaining and losing an ability. */
 
-export type AbilityId = 'none' | 'blade' | 'stone' | 'fire';
+export type AbilityId = 'none' | 'warrior' | 'stone' | 'fire';
 
 export interface AbilityInfo {
   id: AbilityId;
@@ -13,10 +13,11 @@ export interface AbilityInfo {
 }
 
 export const ABILITIES: Record<AbilityId, AbilityInfo> = {
-  none: { id: 'none', name: 'Normal', color: 0x4fc3f7, sides: 6, hint: 'Palm strike' },
-  blade: { id: 'blade', name: 'Blade', color: 0x9ccc65, sides: 3, hint: 'Slash, up-slash in the air' },
-  stone: { id: 'stone', name: 'Stone', color: 0x9e9e9e, sides: 4, hint: 'Hold to turn to stone and crush' },
-  fire: { id: 'fire', name: 'Fire', color: 0xff8a3d, sides: 5, hint: 'Hold to breathe fire, burns wood' },
+  // Abilities come from Maxime's creatures: Bing (Warrior), Roc (Stone), Braise (Fire).
+  none: { id: 'none', name: 'Normal', color: 0xffd740, sides: 4, hint: 'Palm strike' },
+  warrior: { id: 'warrior', name: 'Warrior', color: 0x90a4ae, sides: 8, hint: 'Sword slash, up-slash in the air' },
+  stone: { id: 'stone', name: 'Stone', color: 0x9e9e9e, sides: 6, hint: 'Hold to turn to rock and crush' },
+  fire: { id: 'fire', name: 'Fire', color: 0xff6e40, sides: 3, hint: 'Hold to breathe fire, burns wood' },
 };
 
 /**

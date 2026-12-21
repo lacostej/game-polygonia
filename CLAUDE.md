@@ -8,6 +8,8 @@
 - **No image files.** `src/art.ts` draws every texture onto canvases at start-up. Art rule from the design:
   healthy things use 3 to 8 sided polygons only; circles appear only on corrupted things
   (`corruptionCircle`). Eyes are rectangles. Creatures have no limbs: hands and feet are separate images.
+- **Maxime's drawings are the reference** for characters (Kenshya yellow square, Trissos, Bing, Roc, Braise,
+  Triangulo...). Photos and polygon adaptations are in the design doc; keep his names.
 - **Levels are text maps** joined from fixed-height segments (`joinSegments`), so Maxime can edit them.
 - **Melee hits** use rectangle checks in `StageScene.updateStrikes`, not physics bodies. Projectiles
   (flames, enemy shots) and shards are Arcade physics groups.

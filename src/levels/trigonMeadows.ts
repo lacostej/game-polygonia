@@ -2,9 +2,10 @@
  * World 1, stage 1: Trigon Meadows.
  * Each segment is 30 columns x 17 rows; one character = one 32px tile.
  * Legend: # ground   = platform   W wood (burn with Fire)   C cracked (break with Stone)
- *         P start    G goal door  F food   h caged hedgehog
- *         w Wobbit   f Flapgon    s Shardling (Blade)   b Blokk (Stone)   p Flarepent (Fire)
- *         ^ Spikey   S corrupted Shardling   B corrupted Blokk   M mini-boss
+ *         P start    D goal door  F food   h caged hedgehog
+ *         t Trissos  f Flapgon    g Bing (Warrior)   r Roc (Stone)   e Braise (Fire)
+ *         ^ Spikey   G corrupted Bing   R corrupted Roc   M boss (Triangulo)
+ * Creature designs and names are Maxime's.
  */
 import { joinSegments } from '../logic/level';
 
@@ -18,24 +19,24 @@ const start = [
   '..................====........',
   SKY,
   SKY,
-  '...P...........w..............',
+  '...P...........t..............',
   GROUND, GROUND, GROUND,
 ];
 
-/** A pit and the first Shardling. */
+/** A pit and the first Bing. */
 const pit = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
   '......f.......................',
   '..........====................',
   SKY,
   SKY,
-  '...................s..........',
+  '...................g..........',
   '#######....###################',
   '#######....###################',
   '#######....###################',
 ];
 
-/** Flarepent spits fire. */
+/** Braise spits fire. */
 const fire = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
   '.....................===......',
@@ -43,7 +44,7 @@ const fire = [
   SKY,
   '..............======..........',
   SKY,
-  '......p..................w....',
+  '......e..................t....',
   GROUND, GROUND, GROUND,
 ];
 
@@ -56,17 +57,17 @@ const woodAlcove = [
   '..................###########.',
   '..................W.........#.',
   '..................W.........#.',
-  '......w...........W..F..h...#.',
+  '......t...........W..F..h...#.',
   GROUND, GROUND, GROUND,
 ];
 
-/** Blokk, then a hedgehog under a cracked floor: needs Stone. */
+/** Roc, then a hedgehog under a cracked floor: needs Stone. */
 const crackedFloor = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
-  '...................w..........',
+  '...................t..........',
   '........#####CCC#######.......',
   '........##.........####.......',
-  '....b...##..F...h..####.......',
+  '....r...##..F...h..####.......',
   GROUND, GROUND, GROUND,
 ];
 
@@ -77,17 +78,17 @@ const corrupted = [
   '..........====....==..........',
   SKY,
   SKY,
-  '....S.....^^......^.......B...',
+  '....G.....^^......^.......R...',
   GROUND, GROUND, GROUND,
 ];
 
-/** Mini-boss arena. The goal door opens when the boss is beaten. */
+/** Boss arena: Triangulo. The goal door opens when the boss is beaten. */
 const arena = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
   '...==....................==...',
   SKY,
   '..................M...........',
-  '...........................G..',
+  '...........................D..',
   GROUND, GROUND, GROUND,
 ];
 

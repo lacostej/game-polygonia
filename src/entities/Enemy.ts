@@ -4,7 +4,8 @@ import { TILE } from '../logic/level';
 import type { StageScene } from '../scenes/StageScene';
 import type { Player } from './Player';
 
-export type EnemyKind = 'wobbit' | 'flapgon' | 'shardling' | 'blokk' | 'flarepent' | 'spikey';
+/** Trissos, Bing, Roc and Braise are Maxime's designs; Flapgon and Spikey are placeholders. */
+export type EnemyKind = 'trissos' | 'flapgon' | 'bing' | 'roc' | 'braise' | 'spikey';
 type Move = 'walk' | 'fly' | 'lunge' | 'hop' | 'static';
 
 interface EnemyType {
@@ -20,11 +21,11 @@ interface EnemyType {
 }
 
 export const ENEMY_TYPES: Record<EnemyKind, EnemyType> = {
-  wobbit: { hp: 1, speed: 50, ability: 'none', move: 'walk', w: 26, h: 26, stompable: true },
+  trissos: { hp: 1, speed: 50, ability: 'none', move: 'walk', w: 24, h: 34, stompable: true },
   flapgon: { hp: 1, speed: 60, ability: 'none', move: 'fly', w: 26, h: 26, stompable: true },
-  shardling: { hp: 2, speed: 40, ability: 'blade', move: 'lunge', w: 28, h: 26, stompable: true },
-  blokk: { hp: 3, speed: 30, ability: 'stone', move: 'walk', w: 34, h: 34, stompable: true },
-  flarepent: { hp: 2, speed: 0, ability: 'fire', move: 'hop', w: 28, h: 30, stompable: true },
+  bing: { hp: 2, speed: 40, ability: 'warrior', move: 'lunge', w: 30, h: 30, stompable: true },
+  roc: { hp: 3, speed: 30, ability: 'stone', move: 'walk', w: 34, h: 24, stompable: true },
+  braise: { hp: 2, speed: 0, ability: 'fire', move: 'hop', w: 30, h: 32, stompable: true },
   spikey: { hp: 2, speed: 0, ability: 'none', move: 'static', w: 26, h: 26, stompable: false },
 };
 
@@ -163,7 +164,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   }
 }
 
-/** World 1 mini-boss: a giant corrupted Blokk that hops at Kenshya and sends shockwaves. */
+/** World 1 boss Triangulo (Maxime's design): hops at Kenshya and sends shockwaves. */
 export class Boss extends Enemy {
   static readonly MAX_HP = 12;
   private nextHopAt = 0;
@@ -172,10 +173,10 @@ export class Boss extends Enemy {
   awake = false;
 
   constructor(scene: StageScene, x: number, y: number) {
-    super(scene, x, y, 'blokk', true, 'boss');
+    super(scene, x, y, 'trissos', false, 'triangulo');
     this.hp = Boss.MAX_HP;
     this.hitInvulnMs = 450;
-    this.body.setSize(88, 98).setOffset(6, 6);
+    this.body.setSize(76, 96).setOffset(22, 16);
     this.setDepth(11);
   }
 

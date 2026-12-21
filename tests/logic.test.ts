@@ -40,9 +40,9 @@ describe('AbilityState', () => {
 
   it('absorbs an ability only when empty', () => {
     const s = new AbilityState();
-    expect(s.absorb('blade')).toBe(true);
+    expect(s.absorb('warrior')).toBe(true);
     expect(s.absorb('fire')).toBe(false);
-    expect(s.current).toBe('blade');
+    expect(s.current).toBe('warrior');
   });
 
   it('loses the ability on a hit and returns it', () => {
@@ -67,25 +67,25 @@ describe('AbilityState', () => {
 
 describe('parseLevel', () => {
   it('finds tiles, spawns, start and goal', () => {
-    const lvl = parseLevel(['P.w.G', '##=WC']);
+    const lvl = parseLevel(['P.t.D', '##=WC']);
     expect(lvl.start).toEqual({ col: 0, row: 0 });
     expect(lvl.goal).toEqual({ col: 4, row: 0 });
-    expect(lvl.spawns).toEqual([{ col: 2, row: 0, kind: 'wobbit' }]);
+    expect(lvl.spawns).toEqual([{ col: 2, row: 0, kind: 'trissos' }]);
     expect(lvl.tiles.map((t) => t.kind)).toEqual(['ground', 'ground', 'platform', 'wood', 'cracked']);
   });
 
   it('rejects ragged rows', () => {
-    expect(() => parseLevel(['P.G', '##'])).toThrow(LevelError);
+    expect(() => parseLevel(['P.D', '##'])).toThrow(LevelError);
   });
 
   it('rejects unknown characters', () => {
-    expect(() => parseLevel(['P?G'])).toThrow(/Unknown map character "\?"/);
+    expect(() => parseLevel(['P?D'])).toThrow(/Unknown map character "\?"/);
   });
 
   it('requires exactly one start and one goal', () => {
-    expect(() => parseLevel(['..G'])).toThrow(/no start/);
+    expect(() => parseLevel(['..D'])).toThrow(/no start/);
     expect(() => parseLevel(['P..'])).toThrow(/no goal/);
-    expect(() => parseLevel(['PPG'])).toThrow(/more than one start/);
+    expect(() => parseLevel(['PPD'])).toThrow(/more than one start/);
   });
 });
 
@@ -107,13 +107,13 @@ describe('Trigon Meadows map', () => {
     expect(lvl.cols).toBe(210);
   });
 
-  it('has one mini-boss and two hedgehogs', () => {
+  it('has one boss and two hedgehogs', () => {
     expect(lvl.spawns.filter((s) => s.kind === 'boss')).toHaveLength(1);
     expect(lvl.spawns.filter((s) => s.kind === 'hedgehog')).toHaveLength(2);
   });
 
   it('has each ability enemy at least once', () => {
     const kinds = new Set(lvl.spawns.map((s) => s.kind));
-    for (const k of ['shardling', 'blokk', 'flarepent'] as const) expect(kinds.has(k)).toBe(true);
+    for (const k of ['bing', 'roc', 'braise'] as const) expect(kinds.has(k)).toBe(true);
   });
 });
