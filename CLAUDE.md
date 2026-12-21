@@ -13,13 +13,16 @@
 - **Levels are text maps** joined from fixed-height segments (`joinSegments`), so Maxime can edit them.
 - **Melee hits** use rectangle checks in `StageScene.updateStrikes`, not physics bodies. Projectiles
   (flames, enemy shots) and shards are Arcade physics groups.
+- **Music is generated, not recorded:** `src/audio/songs.ts` holds notes as data (tested), `music.ts` plays
+  them with Tone.js synths. Jerome asked for no 8-bit sound and a faster song for boss fights. Browsers need a
+  key press before audio starts, so the title screen calls `music.unlock()`.
 - One scene runs the stage and its HUD (`StageScene`); the title scene builds the textures once.
 
 ## Conventions
 
 - Strict TypeScript; `npm run build` type-checks first.
 - Unit tests in `tests/` cover `src/logic/` and validate every level map.
-- `window.polygonia` exposes the Phaser game for automated browser play tests.
+- `window.polygonia` and `window.polygoniaMusic` expose the game and music for automated browser play tests.
 
 ## Dependencies
 
@@ -29,10 +32,11 @@
 | vite | dev server and bundler |
 | typescript | type checking |
 | vitest | unit tests |
+| tone 15.1 | music: synths, drums and reverb played from note data (`src/audio/`) |
 
 ## Known issues and technical debt
 
-- No sound, no touch controls, no save.
+- No sound effects, no touch controls, no save.
 - Enemies only act within about 520 px of Kenshya.
 - Enemy shots pass through walls.
-- Bundle is about 1.6 MB (Phaser itself); fine for a prototype.
+- Bundle is about 1.85 MB (Phaser and Tone.js); fine for a prototype.

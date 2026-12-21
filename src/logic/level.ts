@@ -12,6 +12,10 @@ export type SpawnKind =
   | 'spikey'
   | 'corruptBing'
   | 'corruptRoc'
+  | 'yata'
+  | 'foudre'
+  | 'aero'
+  | 'feuillou'
   | 'boss'
   | 'food'
   | 'hedgehog';
@@ -32,6 +36,10 @@ export const SPAWN_CHARS: Record<string, SpawnKind> = {
   '^': 'spikey',
   G: 'corruptBing',
   R: 'corruptRoc',
+  y: 'yata',
+  z: 'foudre',
+  a: 'aero',
+  l: 'feuillou',
   M: 'boss',
   F: 'food',
   h: 'hedgehog',

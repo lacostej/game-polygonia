@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from './audio/music';
 import { StageScene } from './scenes/StageScene';
 import { TitleScene } from './scenes/TitleScene';
 
@@ -16,5 +17,5 @@ const game = new Phaser.Game({
   scene: [TitleScene, StageScene],
 });
 
-// Exposed so automated play tests can inspect the running game.
-(window as unknown as { polygonia: Phaser.Game }).polygonia = game;
+// Exposed so automated play tests can inspect the running game and its music.
+Object.assign(window, { polygonia: game, polygoniaMusic: music });

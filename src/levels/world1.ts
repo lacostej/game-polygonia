@@ -4,6 +4,7 @@
  * Legend: # ground   = platform   W wood (burn with Fire)   C cracked (break with Stone)
  *         P start    D goal door  F food   h caged hedgehog
  *         w Wobbit   f Flapgon    g Bing (Warrior)   r Roc (Stone)   e Braise (Fire)
+ *         y Yata (Ice)   z Foudre (Spark)   a Aero (Tornado)   l Feuillou (Leaf)
  *         ^ Spikey   G corrupted Bing   R corrupted Roc   M boss (Triangulo)
  * Creature designs and names are Maxime's.
  */
@@ -105,7 +106,7 @@ const stepsStart = [
   '...................===........',
   SKY,
   '..........F...................',
-  '...P.............r............',
+  '...P.............r.......y....',
   GROUND, GROUND, GROUND,
 ];
 
@@ -117,7 +118,7 @@ const highHedgehog = [
   SKY, SKY, SKY, SKY,
   '......................########',
   '................##############',
-  '..w.......####################',
+  '..a.......####################',
   GROUND, GROUND, GROUND,
 ];
 
@@ -134,7 +135,7 @@ const woodBox = [
 /** A Roc, and a hedgehog under a cracked floor: needs Stone. */
 const crackedRoom = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
-  '.....................f........',
+  '.....................z........',
   '........######CCCC######......',
   '........###..........###......',
   '...r....###...F..h...###......',
@@ -143,7 +144,7 @@ const crackedRoom = [
 
 const end2 = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
-  '..........w...............D...',
+  '..........l...............D...',
   GROUND, GROUND, GROUND,
 ];
 
@@ -165,7 +166,7 @@ const pitHedgehog = [
   '.......h......................',
   '......===.....................',
   SKY,
-  '......f.............f.........',
+  '......f.............z.........',
   SKY,
   '...........===................',
   SKY,
@@ -182,18 +183,18 @@ const gauntlet = [
   '..........===.....===.........',
   SKY,
   SKY,
-  '....G....e.^......R......^....',
+  '....G....e.^...a..R......^....',
   GROUND, GROUND, GROUND,
 ];
 
 /** A hedgehog in a wooden box (Fire), and a Roc for what comes next. */
 const woodCrate = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
-  '........f.................f...',
+  '........z.................f...',
   SKY, SKY,
   '..............WWW.............',
   '..............WhW.............',
-  '..............WWW.......r.....',
+  '.....y........WWW.......r.....',
   GROUND, GROUND, GROUND,
 ];
 
@@ -202,7 +203,7 @@ const passEnd = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
   '....######CCC######...........',
   '....###.........###...........',
-  '.w..###..h..F...###......D....',
+  '.l..###..h..F...###......D....',
   GROUND, GROUND, GROUND,
 ];
 
@@ -214,7 +215,7 @@ const bossApproach = [
   '.....................h........',
   '....................===.......',
   SKY, SKY, SKY, SKY, SKY,
-  '..P....g.......e........r.....',
+  '..P.g.y.e.l..............r.a..',
   GROUND, GROUND, GROUND,
 ];
 

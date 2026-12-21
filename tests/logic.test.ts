@@ -3,6 +3,7 @@ import { regularPolygon, starPolygon } from '../src/logic/polygon';
 import { AbilityState } from '../src/logic/abilities';
 import { joinSegments, LevelError, parseLevel } from '../src/logic/level';
 import { WORLD_1 } from '../src/levels/world1';
+import { eighths, SONGS } from '../src/audio/songs';
 
 describe('regularPolygon', () => {
   it('returns one point per side, all at the given radius', () => {
@@ -118,6 +119,26 @@ describe('World 1 levels', () => {
 
   it('offers each ability enemy somewhere in the world', () => {
     const kinds = new Set(levels.flatMap(({ lvl }) => lvl.spawns.map((s) => s.kind)));
-    for (const k of ['bing', 'roc', 'braise'] as const) expect(kinds.has(k)).toBe(true);
+    for (const k of ['bing', 'roc', 'braise', 'yata', 'foudre', 'aero', 'feuillou'] as const) expect(kinds.has(k)).toBe(true);
+  });
+});
+
+describe('songs', () => {
+  const NOTE = /^[A-G]#?[0-8]$/;
+  it.each(Object.entries(SONGS))('%s has well-formed bars', (_id, song) => {
+    const bars = song.chords.length;
+    expect(song.bass).toHaveLength(bars);
+    expect(song.lead).toHaveLength(bars);
+    for (const bar of [...song.bass, ...song.lead]) {
+      const notes = eighths(bar);
+      expect(notes).toHaveLength(8);
+      for (const n of notes) if (n) expect(n).toMatch(NOTE);
+    }
+    for (const chord of song.chords) for (const n of chord) expect(n).toMatch(NOTE);
+    for (const pattern of Object.values(song.drums)) expect(pattern).toMatch(/^[x.]{16}$/);
+  });
+
+  it('plays the boss song faster than the level song', () => {
+    expect(SONGS.boss.bpm).toBeGreaterThan(SONGS.stage.bpm);
   });
 });

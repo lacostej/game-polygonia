@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import { drawBackground } from '../art';
+import { music } from '../audio/music';
 import { Controls } from '../controls';
 import { Boss, Enemy, type EnemyKind } from '../entities/Enemy';
 import { PLAYER, Player } from '../entities/Player';
 import { ABILITIES, type AbilityId } from '../logic/abilities';
+import { starPolygon } from '../logic/polygon';
 import { parseLevel, type ParsedLevel, type SpawnKind, TILE, type TileKind } from '../logic/level';
 import { WORLD_1 } from '../levels/world1';
 
@@ -29,6 +31,10 @@ const ENEMY_SPAWNS: Partial<Record<SpawnKind, { kind: EnemyKind; corrupted: bool
   spikey: { kind: 'spikey', corrupted: false },
   corruptBing: { kind: 'bing', corrupted: true },
   corruptRoc: { kind: 'roc', corrupted: true },
+  yata: { kind: 'yata', corrupted: false },
+  foudre: { kind: 'foudre', corrupted: false },
+  aero: { kind: 'aero', corrupted: false },
+  feuillou: { kind: 'feuillou', corrupted: false },
 };
 
 const SHARD_LIFETIME_MS = 6000;
@@ -49,11 +55,13 @@ export class StageScene extends Phaser.Scene {
   private grid = new Map<string, Tile>();
   private enemies!: Phaser.Physics.Arcade.Group;
   private shards!: Phaser.Physics.Arcade.Group;
-  private flames!: Phaser.Physics.Arcade.Group;
+  private playerShots!: Phaser.Physics.Arcade.Group;
   private enemyShots!: Phaser.Physics.Arcade.Group;
   private pickups!: Phaser.Physics.Arcade.StaticGroup;
   private strikes: Strike[] = [];
   private particles!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private sparkField!: Phaser.GameObjects.Graphics;
+  private sparkTickAt = 0;
   private door!: Phaser.Physics.Arcade.Image;
   private goalOpen = false;
   private hedgehogsFreed = 0;
@@ -103,7 +111,7 @@ export class StageScene extends Phaser.Scene {
     // The group applies its own defaults to bodies on add, so world-bounds collision is set here.
     this.enemies = this.physics.add.group({ runChildUpdate: false, collideWorldBounds: true });
     this.shards = this.physics.add.group();
-    this.flames = this.physics.add.group({ allowGravity: false });
+    this.playerShots = this.physics.add.group({ allowGravity: false });
     this.enemyShots = this.physics.add.group({ allowGravity: false });
     this.particles = this.add.particles(0, 0, 'bit', {
       speed: { min: 80, max: 240 },
@@ -113,6 +121,7 @@ export class StageScene extends Phaser.Scene {
       emitting: false,
     });
     this.particles.setDepth(30);
+    this.sparkField = this.add.graphics().setDepth(26);
 
     this.buildTiles();
     this.buildSpawns();
@@ -123,6 +132,8 @@ export class StageScene extends Phaser.Scene {
     cam.setBounds(0, 0, worldW, worldH);
     cam.startFollow(this.player, true, 0.12, 0.12, 0, 40);
     cam.fadeIn(300);
+    music.play('stage');
+    this.input.keyboard?.on('keydown-M', () => music.toggleMute());
     this.banner(`1-${this.levelIndex + 1}  ${WORLD_1[this.levelIndex].name}`, 0xffffff);
   }
 
@@ -196,13 +207,25 @@ export class StageScene extends Phaser.Scene {
     this.physics.add.collider(this.shards, this.solids);
 
     this.physics.add.overlap(p, this.enemies, (_pl, enemyObj) => this.onTouchEnemy(enemyObj as Enemy));
-    this.physics.add.overlap(this.flames, this.enemies, (flame, enemyObj) => {
-      (enemyObj as Enemy).hurt(1, (flame as Phaser.GameObjects.Image).x);
-      flame.destroy();
+    this.physics.add.overlap(this.playerShots, this.enemies, (shotObj, enemyObj) => {
+      const shot = shotObj as Phaser.Physics.Arcade.Image;
+      const e = enemyObj as Enemy;
+      if (e.kicked) return;
+      if (shot.getData('kind') === 'ice') e.freeze();
+      else e.hurt(1, shot.x);
+      shot.destroy();
     });
-    this.physics.add.overlap(this.flames, this.solids, (flame, tileObj) => {
+    // A kicked ice block knocks out every enemy it slides into.
+    this.physics.add.overlap(this.enemies, this.enemies, (aObj, bObj) => {
+      const [a, b] = [aObj as Enemy, bObj as Enemy];
+      const [block, target] = a.kicked ? [a, b] : b.kicked ? [b, a] : [null, null];
+      if (!block || !target || target.dead || target.kicked) return;
+      target.hurt(3, block.x);
+      block.hurt(block.hp, target.x);
+    });
+    this.physics.add.overlap(this.playerShots, this.solids, (flame, tileObj) => {
       const tile = tileObj as Tile;
-      if (tile.kind === 'wood') this.burnWood(tile);
+      if (tile.kind === 'wood' && (flame as Phaser.GameObjects.Image).getData('kind') === 'fire') this.burnWood(tile);
       if (tile.kind !== 'platform') flame.destroy();
     });
     this.physics.add.overlap(p, this.enemyShots, (_pl, shot) => {
@@ -239,8 +262,9 @@ export class StageScene extends Phaser.Scene {
       e.update(time, this.player);
     }
     this.updateStrikes(time);
+    this.updateSpark(time);
     this.updateShards(time);
-    for (const f of this.flames.getChildren() as Phaser.Physics.Arcade.Image[]) {
+    for (const f of this.playerShots.getChildren() as Phaser.Physics.Arcade.Image[]) {
       if (time > (f.getData('dieAt') as number)) f.destroy();
     }
     for (const s of this.enemyShots.getChildren() as Phaser.Physics.Arcade.Image[]) {
@@ -269,6 +293,23 @@ export class StageScene extends Phaser.Scene {
     });
   }
 
+  /** Spark: a zigzag shield around Kenshya that hurts enemies close by. */
+  private updateSpark(time: number): void {
+    const g = this.sparkField;
+    g.clear();
+    if (!this.player.sparking) return;
+    const rot = time / 60;
+    g.lineStyle(3, 0xffee58, 0.9);
+    g.strokePoints(starPolygon(10, 56, 42, this.player.x, this.player.y, rot) as unknown as Phaser.Math.Vector2[], true);
+    g.lineStyle(2, 0xffffff, 0.7);
+    g.strokePoints(starPolygon(10, 46, 36, this.player.x, this.player.y, -rot) as unknown as Phaser.Math.Vector2[], true);
+    if (time < this.sparkTickAt) return;
+    this.sparkTickAt = time + 150;
+    for (const e of this.enemies.getChildren() as Enemy[]) {
+      if (!e.dead && Phaser.Math.Distance.Between(e.x, e.y, this.player.x, this.player.y) < 64) e.hurt(1, this.player.x);
+    }
+  }
+
   private updateShards(time: number): void {
     for (const s of this.shards.getChildren() as Shard[]) {
       s.angle += 4;
@@ -286,8 +327,12 @@ export class StageScene extends Phaser.Scene {
   private onTouchEnemy(e: Enemy): void {
     const p = this.player;
     if (e.dead || p.frozen) return;
-    if (p.isStone) {
-      e.hurt(p.body.velocity.y > 100 ? 4 : 2, p.x);
+    if (e.frozen) {
+      e.kick(e.x >= p.x ? 1 : -1);
+      return;
+    }
+    if (p.crushing) {
+      e.hurt(p.isStone && p.body.velocity.y > 100 ? 4 : 2, p.x);
       return;
     }
     const falling = p.body.velocity.y > 50;
@@ -326,11 +371,22 @@ export class StageScene extends Phaser.Scene {
     this.strikes.push(strike);
   }
 
-  spawnFlame(x: number, y: number, dir: number): void {
-    const flame = this.flames.create(x, y + Phaser.Math.Between(-6, 6), 'flame') as Phaser.Physics.Arcade.Image;
-    flame.setFlipX(dir < 0).setDepth(24).setVelocityX(dir * 420 + this.player.body.velocity.x);
-    flame.setData('dieAt', this.time.now + 280);
-    this.tweens.add({ targets: flame, scale: 1.6, alpha: 0.4, duration: 280 });
+  /** Fire or Ice breath: short-lived puffs in front of Kenshya. */
+  spawnBreath(kind: 'fire' | 'ice', x: number, y: number, dir: number): void {
+    const texture = kind === 'fire' ? 'flame' : 'frost';
+    const puff = this.playerShots.create(x, y + Phaser.Math.Between(-6, 6), texture) as Phaser.Physics.Arcade.Image;
+    puff.setFlipX(dir < 0).setDepth(24).setVelocityX(dir * 420 + this.player.body.velocity.x);
+    puff.setData('dieAt', this.time.now + 280).setData('kind', kind);
+    this.tweens.add({ targets: puff, scale: 1.6, alpha: 0.4, duration: 280 });
+  }
+
+  /** Leaf: one thrown leaf; `angleDeg` spreads the three leaves of a throw. */
+  spawnLeaf(x: number, y: number, dir: number, angleDeg: number): void {
+    const leaf = this.playerShots.create(x, y, 'leaf') as Phaser.Physics.Arcade.Image;
+    const a = Phaser.Math.DegToRad(angleDeg);
+    leaf.setVelocity(dir * 460 * Math.cos(a), 460 * Math.sin(a)).setDepth(24).setFlipX(dir < 0);
+    leaf.setData('dieAt', this.time.now + 450).setData('kind', 'leaf');
+    this.tweens.add({ targets: leaf, angle: dir * 360, duration: 450 });
   }
 
   spawnEnemyShot(texture: string, x: number, y: number, vx: number, lifeMs: number): void {
@@ -364,11 +420,13 @@ export class StageScene extends Phaser.Scene {
   }
 
   onBossAwake(): void {
+    music.play('boss');
     this.banner('Triangulo!', 0xe53935);
     this.updateHud();
   }
 
   private onBossDefeated(): void {
+    music.play('stage');
     this.cameras.main.shake(400, 0.015);
     this.goalOpen = true;
     this.door.setTexture('door-open');
@@ -498,6 +556,7 @@ export class StageScene extends Phaser.Scene {
     this.finished = true;
     this.physics.pause();
     this.player.frozen = true;
+    this.player.syncLimbs(this.time.now);
     const { width, height } = this.scale;
     this.add.rectangle(0, 0, width, height, 0x1d1b33, 0.75).setOrigin(0).setScrollFactor(0).setDepth(120);
     const style = { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '48px', color: '#ffca28', align: 'center' };

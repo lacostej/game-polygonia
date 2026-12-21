@@ -51,6 +51,22 @@ function abilityIcon(ctx: Ctx, id: AbilityId, cx: number, cy: number, s: number)
     // Roc: an uneven grey rock.
     poly(ctx, at([[-1, 0.8], [-1, -0.1], [-0.4, -0.9], [0.5, -0.8], [1, 0], [0.9, 0.8]]), '#9e9e9e');
     poly(ctx, at([[-0.4, -0.9], [0.5, -0.8], [0.3, -0.4], [-0.3, -0.4]]), '#cfcfcf', null);
+  } else if (id === 'ice') {
+    // Yata: an ice crystal.
+    poly(ctx, at([[0, -1], [0.87, -0.5], [0.87, 0.5], [0, 1], [-0.87, 0.5], [-0.87, -0.5]]), '#80d8ff');
+    poly(ctx, at([[0, -0.5], [0.43, -0.25], [0.43, 0.25], [0, 0.5], [-0.43, 0.25], [-0.43, -0.25]]), '#e1f5fe', null);
+  } else if (id === 'spark') {
+    // Foudre: a lightning bolt.
+    poly(ctx, at([[0.2, -1.1], [-0.7, 0.15], [-0.05, 0.15], [-0.3, 1.1], [0.7, -0.2], [0.05, -0.2]]), '#ffee58');
+  } else if (id === 'tornado') {
+    // Aero: three stacked bands, narrowing downwards.
+    poly(ctx, at([[-1, -1], [1, -1], [0.75, -0.35], [-0.75, -0.35]]), '#b0bec5');
+    poly(ctx, at([[-0.7, -0.3], [0.7, -0.3], [0.45, 0.35], [-0.45, 0.35]]), '#90a4ae');
+    poly(ctx, at([[-0.4, 0.4], [0.4, 0.4], [0.15, 1.05], [-0.15, 1.05]]), '#78909c');
+  } else if (id === 'leaf') {
+    // Feuillou: a pointed leaf with a stem.
+    poly(ctx, at([[0, -1.1], [0.75, -0.1], [0.4, 0.6], [-0.4, 0.6], [-0.75, -0.1]]), '#66bb6a');
+    poly(ctx, at([[-0.08, 0.6], [0.08, 0.6], [0.08, 1.1], [-0.08, 1.1]]), '#6d4c41', null);
   } else if (id === 'fire') {
     // Braise: a three-spike flame.
     poly(ctx, at([[-0.9, 1], [-0.9, -0.2], [-0.45, 0.2], [0, -1.1], [0.45, 0.2], [0.9, -0.2], [0.9, 1]]), '#ff6e40');
@@ -77,8 +93,8 @@ export function buildTextures(scene: Phaser.Scene): void {
   // The copied ability shows as a coloured crest on top.
   for (const id of Object.keys(ABILITIES) as AbilityId[]) {
     make(scene, `kenshya-${id}`, 44, 48, (ctx) => {
-      abilityIcon(ctx, id, 22, 11, 8);
       poly(ctx, [{ x: 5, y: 12 }, { x: 39, y: 12 }, { x: 39, y: 46 }, { x: 5, y: 46 }], '#ffd740');
+      abilityIcon(ctx, id, 22, 8, 7);
       // Sleepy eyes: rectangles with a flat lid line.
       for (const ex of [17, 30]) {
         rect(ctx, ex - 4, 23, 8, 6, '#ffffff');
@@ -94,6 +110,14 @@ export function buildTextures(scene: Phaser.Scene): void {
     poly(ctx, [{ x: 14, y: 6 }, { x: 34, y: 4 }, { x: 30, y: 14 }, { x: 16, y: 14 }], '#b5b5b5', null);
     rect(ctx, 16, 26, 5, 3, OUTLINE);
     rect(ctx, 28, 26, 5, 3, OUTLINE);
+  });
+  // Tornado form: Kenshya spinning inside grey bands.
+  make(scene, 'kenshya-tornado', 44, 48, (ctx) => {
+    poly(ctx, [{ x: 2, y: 4 }, { x: 42, y: 4 }, { x: 36, y: 18 }, { x: 8, y: 18 }], '#cfd8dc');
+    poly(ctx, [{ x: 9, y: 19 }, { x: 35, y: 19 }, { x: 30, y: 32 }, { x: 14, y: 32 }], '#ffd740');
+    poly(ctx, [{ x: 15, y: 33 }, { x: 29, y: 33 }, { x: 25, y: 46 }, { x: 19, y: 46 }], '#b0bec5');
+    rect(ctx, 16, 23, 4, 4, OUTLINE);
+    rect(ctx, 25, 23, 4, 4, OUTLINE);
   });
   make(scene, 'hand', 14, 14, (ctx) => poly(ctx, regularPolygon(6, 6, 7, 7, Math.PI / 6), '#ffd740'));
   make(scene, 'foot', 16, 14, (ctx) => poly(ctx, regularPolygon(6, 6, 8, 7, Math.PI / 6), '#ffd740'));
@@ -182,6 +206,56 @@ export function buildTextures(scene: Phaser.Scene): void {
         }
       },
     },
+    // Yata (Maxime): a dark blue square on a darker base. Gives Ice.
+    yata: {
+      w: 36, h: 32, draw: (ctx) => {
+        poly(ctx, [{ x: 4, y: 3 }, { x: 32, y: 3 }, { x: 32, y: 25 }, { x: 4, y: 25 }], '#1e4fa3');
+        poly(ctx, [{ x: 2, y: 25 }, { x: 34, y: 25 }, { x: 31, y: 31 }, { x: 5, y: 31 }], '#0d2a5c');
+        rect(ctx, 11, 11, 4, 5, '#ffffff');
+        rect(ctx, 21, 11, 4, 5, '#ffffff');
+        rect(ctx, 12, 13, 2, 3, OUTLINE);
+        rect(ctx, 22, 13, 2, 3, OUTLINE);
+      },
+    },
+    // Foudre (Maxime): a yellow lightning bolt with square hands. Gives Spark.
+    foudre: {
+      w: 40, h: 44, draw: (ctx) => {
+        poly(ctx, [{ x: 24, y: 1 }, { x: 11, y: 24 }, { x: 19, y: 24 }, { x: 15, y: 43 }, { x: 29, y: 18 }, { x: 21, y: 18 }], '#ffeb3b');
+        rect(ctx, 14, 20, 3, 4, OUTLINE);
+        rect(ctx, 21, 20, 3, 4, OUTLINE);
+        poly(ctx, [{ x: 1, y: 20 }, { x: 8, y: 20 }, { x: 8, y: 27 }, { x: 1, y: 27 }], '#ffeb3b');
+        poly(ctx, [{ x: 32, y: 20 }, { x: 39, y: 20 }, { x: 39, y: 27 }, { x: 32, y: 27 }], '#ffeb3b');
+      },
+    },
+    // Aero (Maxime): a grey tornado with big eyes. Gives Tornado.
+    aero: {
+      w: 40, h: 40, draw: (ctx) => {
+        const bands: [number, number, string][] = [[2, 38, '#9e9e9e'], [6, 34, '#8a8fa3'], [10, 30, '#9e9e9e'], [14, 26, '#8a8fa3'], [17, 23, '#9e9e9e']];
+        bands.forEach(([l, r, c], i) => {
+          const y = 2 + i * 7;
+          const [nl, nr] = bands[i + 1] ?? [l + 2, r - 2];
+          poly(ctx, [{ x: l, y }, { x: r, y }, { x: nr, y: y + 7 }, { x: nl, y: y + 7 }], c, OUTLINE, 1);
+        });
+        rect(ctx, 12, 9, 6, 6, '#ffffff');
+        rect(ctx, 22, 9, 6, 6, '#ffffff');
+        rect(ctx, 14, 11, 3, 4, '#5d4037');
+        rect(ctx, 24, 11, 3, 4, '#5d4037');
+      },
+    },
+    // Feuillou (Maxime): a dark green leaf-tree with a face and green hands. Gives Leaf.
+    feuillou: {
+      w: 36, h: 42, draw: (ctx) => {
+        poly(ctx, [{ x: 18, y: 1 }, { x: 29, y: 16 }, { x: 26, y: 30 }, { x: 10, y: 30 }, { x: 7, y: 16 }], '#1b5e20');
+        poly(ctx, [{ x: 18, y: 18 }, { x: 24, y: 24 }, { x: 18, y: 27 }, { x: 12, y: 24 }], '#66bb6a', null);
+        rect(ctx, 13, 14, 4, 4, '#a5d6a7');
+        rect(ctx, 20, 14, 4, 4, '#a5d6a7');
+        rect(ctx, 14, 15, 2, 3, OUTLINE);
+        rect(ctx, 21, 15, 2, 3, OUTLINE);
+        rect(ctx, 16, 30, 4, 11, '#5d4037');
+        poly(ctx, regularPolygon(4, 5, 4, 28, Math.PI / 4), '#66bb6a', OUTLINE, 1);
+        poly(ctx, regularPolygon(4, 5, 32, 28, Math.PI / 4), '#66bb6a', OUTLINE, 1);
+      },
+    },
     spikey: {
       w: 34, h: 34, draw: (ctx) => {
         poly(ctx, starPolygon(8, 16, 8, 17, 17), '#ef5350');
@@ -223,6 +297,15 @@ export function buildTextures(scene: Phaser.Scene): void {
   // Projectiles and effects.
   make(scene, 'flame', 20, 16, (ctx) => {
     poly(ctx, [{ x: 0, y: 2 }, { x: 20, y: 8 }, { x: 0, y: 14 }], '#ff8a3d', '#ffd54f');
+  });
+  make(scene, 'frost', 18, 18, (ctx) => {
+    poly(ctx, regularPolygon(6, 7, 9, 9), '#b3e5fc', '#ffffff');
+  });
+  make(scene, 'leaf', 20, 12, (ctx) => {
+    poly(ctx, [{ x: 1, y: 6 }, { x: 8, y: 1 }, { x: 19, y: 6 }, { x: 8, y: 11 }], '#66bb6a', '#1b5e20', 1);
+  });
+  make(scene, 'enemy-leaf', 18, 12, (ctx) => {
+    poly(ctx, [{ x: 1, y: 6 }, { x: 7, y: 1 }, { x: 17, y: 6 }, { x: 7, y: 11 }], '#2e7d32', '#a5d6a7', 1);
   });
   make(scene, 'enemy-flame', 16, 14, (ctx) => {
     poly(ctx, [{ x: 0, y: 2 }, { x: 16, y: 7 }, { x: 0, y: 12 }], '#ff5722', '#ffd54f');

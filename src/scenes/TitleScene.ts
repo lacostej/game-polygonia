@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { buildTextures } from '../art';
 import { regularPolygon } from '../logic/polygon';
+import { music } from '../audio/music';
 
 /** The core: five dodecahedrons, drawn flat here as pentagons. */
 const CORE_PIECES = 5;
@@ -34,14 +35,17 @@ export class TitleScene extends Phaser.Scene {
       .text(
         width / 2,
         445,
-        'World 1 - Trigon Meadows (3 levels + Triangulo)\n\nArrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability',
+        'World 1 - Trigon Meadows (3 levels + Triangulo)\n\nArrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music on/off',
         body,
       )
       .setOrigin(0.5);
     const press = this.add.text(width / 2, 515, 'Press Space to start', { ...body, fontSize: '22px', color: '#ffca28' }).setOrigin(0.5);
     this.tweens.add({ targets: press, alpha: 0.2, yoyo: true, repeat: -1, duration: 600 });
 
-    const start = () => this.scene.start('stage');
+    const start = () => {
+      music.unlock();
+      this.scene.start('stage');
+    };
     this.input.keyboard?.once('keydown-SPACE', start);
     this.input.keyboard?.once('keydown-ENTER', start);
     this.input.once('pointerdown', start);

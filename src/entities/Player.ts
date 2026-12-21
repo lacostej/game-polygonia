@@ -23,6 +23,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   readonly abilities = new AbilityState();
   facing: 1 | -1 = 1;
   isStone = false;
+  /** Holding Spark: an electric shield hurts enemies nearby. */
+  sparking = false;
+  private tornadoUntil = 0;
   frozen = false;
   private flaps = 0;
   private invulnUntil = 0;
@@ -50,14 +53,26 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return this.body.blocked.down || this.body.touching.down;
   }
 
+  get isTornado(): boolean {
+    return this.scene.time.now < this.tornadoUntil;
+  }
+
+  /** Stone and Tornado both hurt enemies on contact instead of Kenshya getting hurt. */
+  get crushing(): boolean {
+    return this.isStone || this.isTornado;
+  }
+
   get invulnerable(): boolean {
-    return this.isStone || this.scene.time.now < this.invulnUntil;
+    return this.crushing || this.scene.time.now < this.invulnUntil;
   }
 
   private applyBody(stone: boolean): void {
     if (stone) {
       this.setTexture('kenshya-stoneform');
       this.body.setSize(40, 42).setOffset(4, 5);
+    } else if (this.isTornado) {
+      this.setTexture('kenshya-tornado');
+      this.body.setSize(32, 38).setOffset(6, 8);
     } else {
       this.setTexture(`kenshya-${this.abilities.current}`);
       this.body.setSize(32, 34).setOffset(6, 12);
@@ -93,10 +108,22 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     this.setAccelerationY(0);
 
-    const breathing = ability === 'fire' && attackHeld;
     const dir = (c.right() ? 1 : 0) - (c.left() ? 1 : 0);
     if (dir !== 0) this.facing = dir as 1 | -1;
-    const target = dir * PLAYER.runSpeed * (breathing ? 0.35 : 1);
+
+    // Tornado: spin forward and float a little; hurts what it touches.
+    if (this.isTornado) {
+      this.setVelocity(this.facing * 340, Math.min(this.body.velocity.y, -40));
+      this.setFlipX(false);
+      this.syncLimbs(time);
+      if (time + 20 >= this.tornadoUntil) this.endTornado();
+      return;
+    }
+
+    const breathing = (ability === 'fire' || ability === 'ice') && attackHeld;
+    this.sparking = ability === 'spark' && attackHeld;
+    const slow = breathing || this.sparking ? 0.35 : 1;
+    const target = dir * PLAYER.runSpeed * slow;
     this.setVelocityX(Phaser.Math.Linear(this.body.velocity.x, target, 0.25));
     this.setFlipX(this.facing < 0);
 
@@ -111,6 +138,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     // Short hop when jump is released early.
     if (!c.jumpHeld() && this.body.velocity.y < -300 && this.flaps === 0) this.setVelocityY(-300);
+    // Leaf: hold jump while falling to drift down slowly.
+    if (ability === 'leaf' && c.jumpHeld() && this.body.velocity.y > 90) this.setVelocityY(90);
 
     if (c.dropPressed()) {
       const lost = this.abilities.drop();
@@ -124,12 +153,19 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (breathing) {
       if (time >= this.nextFlameAt) {
         this.nextFlameAt = time + 70;
-        this.stage.spawnFlame(this.x + this.facing * 20, this.y - 2, this.facing);
+        this.stage.spawnBreath(ability === 'ice' ? 'ice' : 'fire', this.x + this.facing * 20, this.y + 4, this.facing);
       }
     } else if (attackPressed && time >= this.attackReadyAt) {
       if (ability === 'warrior') {
         this.attackReadyAt = time + 250;
         this.stage.spawnStrike(this, 'sword', !this.onGround);
+      } else if (ability === 'tornado') {
+        this.attackReadyAt = time + 1300;
+        this.tornadoUntil = time + 900;
+        this.refreshLook();
+      } else if (ability === 'leaf') {
+        this.attackReadyAt = time + 400;
+        for (const angle of [-14, 0, 14]) this.stage.spawnLeaf(this.x + this.facing * 18, this.y + 4, this.facing, angle);
       } else if (ability === 'none') {
         this.attackReadyAt = time + 350;
         this.strikeUntil = time + 150;
@@ -141,9 +177,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.syncLimbs(time);
   }
 
+  private endTornado(): void {
+    this.tornadoUntil = 0;
+    this.refreshLook();
+  }
+
   /** Floating hands and feet follow the body, Rayman style. */
   syncLimbs(time: number): void {
-    const show = !this.isStone && this.visible;
+    const show = !this.isStone && !this.isTornado && this.visible;
     const bob = Math.sin(time / 180) * 2;
     const moving = Math.abs(this.body.velocity.x) > 20 && this.onGround;
     const step = moving ? Math.sin(time / 60) * 4 : 0;
@@ -167,6 +208,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.invulnUntil = this.scene.time.now + PLAYER.invulnMs;
     const away = this.x < fromX ? -1 : 1;
     this.setVelocity(away * 260, -300);
+    this.sparking = false;
     const lost = this.abilities.loseOnHit();
     if (lost) {
       this.stage.spawnShard(lost, this.x, this.y - 10, away * 160, -360, 800);
