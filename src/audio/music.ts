@@ -27,6 +27,15 @@ function buildLead(kit: KitId): Tone.MonoSynth | Tone.FMSynth {
         filterEnvelope: { attack: 0.01, decay: 0.25, sustain: 0.4, baseFrequency: 600, octaves: 2.5 },
         volume: -16,
       });
+    case 'celestial':
+      // Soft glassy bells for the planet in space.
+      return new Tone.FMSynth({
+        harmonicity: 2.01,
+        modulationIndex: 6,
+        envelope: { attack: 0.02, decay: 1.2, sustain: 0.1, release: 1.8 },
+        modulationEnvelope: { attack: 0.01, decay: 0.6, sustain: 0, release: 1 },
+        volume: -13,
+      });
     case 'musicbox':
       // Bell-like music box: high, inharmonic FM with a fast decay.
       return new Tone.FMSynth({
@@ -68,13 +77,14 @@ function buildLead(kit: KitId): Tone.MonoSynth | Tone.FMSynth {
 function buildKit(kitId: KitId): Kit {
   const boss = kitId === 'boss';
   const dark = kitId === 'shadow';
-  const reverb = new Tone.Reverb({ decay: dark ? 5 : kitId === 'musicbox' ? 3.2 : 2.4, wet: dark ? 0.4 : 0.22 }).toDestination();
+  const space = kitId === 'celestial';
+  const reverb = new Tone.Reverb({ decay: dark || space ? 5 : kitId === 'musicbox' ? 3.2 : 2.4, wet: dark || space ? 0.4 : 0.22 }).toDestination();
   const bus = new Tone.Volume(-8).connect(reverb);
 
   const lead = buildLead(kitId);
   const pad = boss
     ? new Tone.PolySynth(Tone.AMSynth, { harmonicity: 1.5, envelope: { attack: 0.05, release: 0.6 }, volume: -22 })
-    : dark || kitId === 'warm'
+    : dark || space || kitId === 'warm'
       ? new Tone.PolySynth(Tone.Synth, {
           oscillator: { type: dark ? 'sawtooth' : 'triangle' },
           envelope: { attack: dark ? 1.2 : 0.4, decay: 0.5, sustain: 0.7, release: 2 },

@@ -3,6 +3,7 @@ import { buildTextures } from '../art';
 import { regularPolygon } from '../logic/polygon';
 import { music } from '../audio/music';
 import { HEDGEHOGS_IN_GAME, WORLDS } from '../levels/index';
+import { CheatCode } from '../logic/cheat';
 import { type Freed, loadFreed, totalFreed } from '../logic/progress';
 
 /** The core: five dodecahedrons, drawn flat here as pentagons. */
@@ -35,19 +36,25 @@ export class TitleScene extends Phaser.Scene {
     const body = { fontFamily: 'Arial, sans-serif', fontSize: '17px', color: '#ffffff', align: 'center' };
     const freed = (this.registry.get('freed') as Freed | undefined) ?? loadFreed(globalThis.localStorage);
     this.registry.set('freed', freed);
-    const worlds = WORLDS.map((w, i) => `${i + 1}: ${w.name}`).join('     ');
-    this.add
-      .text(
-        width / 2,
-        440,
-        `${worlds}\nHedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}\n\nArrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music    Esc: pause / quit`,
-        body,
-      )
+    // World select is a secret: typing "polygonia" here turns it on until the page is reloaded.
+    const worldsLine = () =>
+      this.registry.get('worldSelect') ? `${WORLDS.map((w, i) => `${i + 1}: ${w.name}`).join('     ')}\n` : '';
+    const info = this.add
+      .text(width / 2, 440, '', body)
       .setOrigin(0.5);
-    const press = this.add
-      .text(width / 2, 518, 'Click or press Space to start, or 1 to 4 to pick a world', { ...body, fontSize: '20px', color: '#ffca28' })
-      .setOrigin(0.5);
+    const press = this.add.text(width / 2, 518, '', { ...body, fontSize: '20px', color: '#ffca28' }).setOrigin(0.5);
+    const refresh = () => {
+      info.setText(
+        `${worldsLine()}Hedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}\n\nArrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music    Esc: pause / quit`,
+      );
+      press.setText(this.registry.get('worldSelect') ? 'Click or press Space to start, or 1 to 4 to pick a world' : 'Click or press Space to start');
+    };
+    refresh();
     this.tweens.add({ targets: press, alpha: 0.2, yoyo: true, repeat: -1, duration: 600 });
+
+    // The title song starts now if sound is already allowed, otherwise at the first key press.
+    music.play('title');
+    this.input.keyboard?.on('keydown-M', () => music.toggleMute());
 
     let started = false;
     const start = (world: number) => {
@@ -56,11 +63,21 @@ export class TitleScene extends Phaser.Scene {
       music.unlock();
       this.scene.start('stage', { world, level: 0 });
     };
+    const cheat = new CheatCode('polygonia');
     this.input.keyboard?.once('keydown-SPACE', () => start(0));
     this.input.keyboard?.once('keydown-ENTER', () => start(0));
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      music.unlock();
+      if (cheat.feed(e.key) && !this.registry.get('worldSelect')) {
+        this.registry.set('worldSelect', true);
+        refresh();
+        const t = this.add
+          .text(width / 2, 300, 'World select unlocked!', { ...body, fontSize: '28px', color: '#4fc3f7', stroke: '#000000', strokeThickness: 6 })
+          .setOrigin(0.5);
+        this.tweens.add({ targets: t, alpha: 0, y: 270, delay: 1200, duration: 500, onComplete: () => t.destroy() });
+      }
       const n = Number(e.key);
-      if (n >= 1 && n <= WORLDS.length) start(n - 1);
+      if (this.registry.get('worldSelect') && n >= 1 && n <= WORLDS.length) start(n - 1);
     });
     this.input.once('pointerdown', () => start(0));
   }

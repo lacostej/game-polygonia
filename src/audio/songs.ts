@@ -3,10 +3,10 @@
  * and drum patterns of 16 steps per bar. '.' is a rest. Kept free of Tone.js so it can be tested.
  */
 
-export type SongId = 'meadows' | 'graveyard' | 'dusk' | 'shadow' | 'boss' | 'final';
+export type SongId = 'title' | 'meadows' | 'graveyard' | 'dusk' | 'shadow' | 'boss' | 'final';
 
 /** Which instruments play a song (see music.ts). */
-export type KitId = 'piano' | 'musicbox' | 'warm' | 'shadow' | 'boss';
+export type KitId = 'celestial' | 'piano' | 'musicbox' | 'warm' | 'shadow' | 'boss';
 
 export interface Song {
   bpm: number;
@@ -230,7 +230,40 @@ export const FINAL_SONG: Song = {
   },
 };
 
+/** Title screen: the planet turning in space. Slow, wide and dreamy, with bells over a soft pad. */
+export const TITLE_SONG: Song = {
+  bpm: 88,
+  kit: 'celestial',
+  chords: [F, G, ['E3', 'G3', 'B3'], Am, F, G, C, C],
+  bass: [
+    'F1 . C2 . F2 . C2 .',
+    'G1 . D2 . G2 . D2 .',
+    'E1 . B1 . E2 . B1 .',
+    'A1 . E2 . A2 . E2 .',
+    'F1 . C2 . F2 . A2 .',
+    'G1 . D2 . G2 . B2 .',
+    'C2 . G2 . C3 . G2 .',
+    'C2 . G2 . E2 . G1 .',
+  ],
+  lead: [
+    'A5 . . G5 A5 . C6 .',
+    'B5 . . A5 G5 . D5 .',
+    'G5 . . F5 E5 . B4 .',
+    'C5 . E5 . A5 . . .',
+    'A5 . C6 . F6 . E6 .',
+    'D6 . B5 . G5 . D5 .',
+    'E5 . G5 . C6 . . .',
+    '. . . . . . . .',
+  ],
+  drums: {
+    kick: 'x.......x.......',
+    snare: '................',
+    hat: '......x.......x.',
+  },
+};
+
 export const SONGS: Record<SongId, Song> = {
+  title: TITLE_SONG,
   meadows: STAGE_SONG,
   graveyard: GRAVEYARD_SONG,
   dusk: DUSK_SONG,

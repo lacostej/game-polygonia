@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { regularPolygon, starPolygon } from '../src/logic/polygon';
 import { AbilityState } from '../src/logic/abilities';
 import { joinSegments, LevelError, parseLevel } from '../src/logic/level';
+import { CheatCode } from '../src/logic/cheat';
 import { HEDGEHOGS_IN_GAME, WORLDS } from '../src/levels/index';
 import { finalBoss, type Freed, levelKey, loadFreed, recordFreed, saveFreed, totalFreed } from '../src/logic/progress';
 import { eighths, SONGS } from '../src/audio/songs';
@@ -204,5 +205,22 @@ describe('songs', () => {
       expect(SONGS.boss.bpm).toBeGreaterThan(SONGS[id].bpm);
       expect(SONGS.final.bpm).toBeGreaterThan(SONGS[id].bpm);
     }
+  });
+});
+
+describe('CheatCode', () => {
+  const typeWord = (c: CheatCode, w: string) => [...w].map((k) => c.feed(k));
+
+  it('fires on the last letter of the word, in any case', () => {
+    const c = new CheatCode('polygonia');
+    const results = typeWord(c, 'xxPolyGonia');
+    expect(results.at(-1)).toBe(true);
+    expect(results.slice(0, -1).every((r) => !r)).toBe(true);
+  });
+
+  it('ignores keys like Shift and does not fire on a near miss', () => {
+    const c = new CheatCode('polygonia');
+    expect(c.feed('Shift')).toBe(false);
+    expect(typeWord(c, 'polygonio').some(Boolean)).toBe(false);
   });
 });

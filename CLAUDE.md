@@ -23,6 +23,8 @@
 - **Bosses** extend `BossBase` (wake within 480 px, health bar, no knock-back, no freezing). Floating limbs
   and Pentragon's pentagon chain are plain images synced each frame. Call `afterAdd()` after adding a boss to
   the enemy group (the group resets body settings).
+- **Title screen:** plays its own song (`title`, starts on the first key press if the browser locked audio).
+  World select (keys 1 to 4) is off until the cheat code `polygonia` is typed (Jerome); it lasts until reload.
 - **Ending:** `src/logic/progress.ts` keeps the best hedgehog count per level (registry + localStorage).
   The final level spawns Tokiro the armadillo if every hedgehog before it was freed, else Daltorko.
 
