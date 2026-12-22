@@ -4,6 +4,7 @@ import { regularPolygon } from '../logic/polygon';
 import { music } from '../audio/music';
 import { HEDGEHOGS_IN_GAME, WORLDS } from '../levels/index';
 import { CheatCode } from '../logic/cheat';
+import { isTouchScreen } from '../touch';
 import { type Freed, loadFreed, totalFreed } from '../logic/progress';
 
 /** The core: five dodecahedrons, drawn flat here as pentagons. */
@@ -32,7 +33,7 @@ export class TitleScene extends Phaser.Scene {
     this.planet = this.add.graphics({ x: width / 2, y: 210 });
 
     const title = { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '64px', color: '#ffca28', stroke: '#000000', strokeThickness: 8 };
-    this.add.text(width / 2, 355, 'POLYGONIA', title).setOrigin(0.5);
+    this.add.text(width / 2, 345, 'POLYGONIA', title).setOrigin(0.5);
     const body = { fontFamily: 'Arial, sans-serif', fontSize: '17px', color: '#ffffff', align: 'center' };
     const freed = (this.registry.get('freed') as Freed | undefined) ?? loadFreed(globalThis.localStorage);
     this.registry.set('freed', freed);
@@ -40,17 +41,14 @@ export class TitleScene extends Phaser.Scene {
     const worldsLine = () =>
       this.registry.get('worldSelect') ? `${WORLDS.map((w, i) => `${i + 1}: ${w.name}`).join('     ')}\n` : '';
     const info = this.add
-      .text(width / 2, 440, '', body)
+      .text(width / 2, 432, '', body)
       .setOrigin(0.5);
-    const press = this.add.text(width / 2, 518, '', { ...body, fontSize: '20px', color: '#ffca28' }).setOrigin(0.5);
     const refresh = () => {
       info.setText(
-        `${worldsLine()}Hedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}\n\nArrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music    Esc: pause / quit`,
+        `${worldsLine()}Hedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}\n\n${isTouchScreen() ? 'Play with the buttons on the screen' : 'Arrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music    Esc: pause / quit'}${this.registry.get('worldSelect') ? '    1 to 4: pick a world' : ''}`,
       );
-      press.setText(this.registry.get('worldSelect') ? 'Click or press Space to start, or 1 to 4 to pick a world' : 'Click or press Space to start');
     };
     refresh();
-    this.tweens.add({ targets: press, alpha: 0.2, yoyo: true, repeat: -1, duration: 600 });
 
     // The title song starts now if sound is already allowed, otherwise at the first key press.
     music.play('title');
@@ -65,6 +63,27 @@ export class TitleScene extends Phaser.Scene {
       if (world === 0 && !this.registry.get('worldSelect')) this.scene.start('intro');
       else this.scene.start('stage', { world, level: 0 });
     };
+    const village = () => {
+      if (started) return;
+      started = true;
+      music.unlock();
+      this.scene.start('stage', { training: true });
+    };
+    // The menu: two buttons, to tap or to pick with the keyboard.
+    const button = (x: number, label: string, onPick: () => void) => {
+      const b = this.add
+        .text(x, 515, label, {
+          fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '22px', color: '#1d1b33',
+          backgroundColor: '#ffca28', padding: { x: 18, y: 6 },
+        })
+        .setOrigin(0.5)
+        .setInteractive({ useHandCursor: true });
+      b.on('pointerdown', onPick);
+      this.tweens.add({ targets: b, scale: 1.06, yoyo: true, repeat: -1, duration: 700 });
+    };
+    button(width / 2 - 140, 'Play  (Space)', () => start(0));
+    button(width / 2 + 140, 'Village  (V)', village);
+    this.input.keyboard?.once('keydown-V', village);
     const cheat = new CheatCode('polygonia');
     this.input.keyboard?.once('keydown-SPACE', () => start(0));
     this.input.keyboard?.once('keydown-ENTER', () => start(0));
@@ -81,7 +100,6 @@ export class TitleScene extends Phaser.Scene {
       const n = Number(e.key);
       if (this.registry.get('worldSelect') && n >= 1 && n <= WORLDS.length) start(n - 1);
     });
-    this.input.once('pointerdown', () => start(0));
   }
 
   update(time: number): void {

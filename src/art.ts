@@ -17,6 +17,7 @@ export const THEMES: Record<ThemeId, { grass: string; dirt: string; dirtDark: st
   graveyard: { grass: '#7d9a5c', dirt: '#6d5d4e', dirtDark: '#54473b', platform: '#b0aca4' },
   sunset: { grass: '#e3a857', dirt: '#b8703e', dirtDark: '#94552c', platform: '#e57a44' },
   dark: { grass: '#5b4a85', dirt: '#2c2244', dirtDark: '#1d1630', platform: '#6d5d93' },
+  village: { grass: '#5fbf4a', dirt: '#a0673a', dirtDark: '#8a5530', platform: '#f4c542' },
 };
 
 function poly(ctx: Ctx, pts: Point[], fill: string, outline: string | null = OUTLINE, lineWidth = 2): void {
@@ -148,6 +149,10 @@ export function buildTextures(scene: Phaser.Scene): void {
       poly(ctx, [{ x: 0, y: 0 }, { x: 32, y: 0 }, { x: 28, y: 13 }, { x: 4, y: 13 }], t.platform);
     });
   }
+  make(scene, 'tile-water', 32, 32, (ctx) => {
+    rect(ctx, 0, 0, 32, 32, 'rgba(41,121,255,0.65)');
+    for (let x = 0; x < 32; x += 16) poly(ctx, [{ x, y: 4 }, { x: x + 8, y: 0 }, { x: x + 16, y: 4 }], 'rgba(255,255,255,0.7)', null);
+  });
   make(scene, 'tile-wood', 32, 32, (ctx) => {
     rect(ctx, 0, 0, 32, 32, '#c98b4f');
     rect(ctx, 0, 10, 32, 2, '#8a5530');
@@ -445,11 +450,38 @@ export function buildTextures(scene: Phaser.Scene): void {
     poly(ctx, regularPolygon(6, 11, 13, 16), '#e53935');
     poly(ctx, [{ x: 13, y: 6 }, { x: 22, y: 1 }, { x: 18, y: 8 }], '#5fbf4a');
   });
-  make(scene, 'hedgehog', 34, 30, (ctx) => {
-    poly(ctx, starPolygon(9, 15, 9, 17, 16), '#8d6e63');
-    poly(ctx, regularPolygon(5, 7, 24, 19), '#d7ccc8');
-    rect(ctx, 24, 16, 3, 5, OUTLINE);
+  // Hedgehogs, like Tokiro in Maxime's drawing: a red body seen from the side, brown spiky scales on the back,
+  // a pointed snout, a pink ear, a thin tail and floating feet.
+  make(scene, 'hedgehog', 40, 30, (ctx) => {
+    poly(ctx, [{ x: 1, y: 15 }, { x: 9, y: 17 }, { x: 9, y: 20 }], '#c62828', OUTLINE, 1);
+    poly(ctx, [{ x: 7, y: 22 }, { x: 10, y: 13 }, { x: 22, y: 10 }, { x: 31, y: 13 }, { x: 39, y: 19 }, { x: 31, y: 23 }, { x: 12, y: 24 }], '#d32f2f');
+    // Brown scales: spikes along the back, pointing up and backwards.
+    const top = (x: number) => 13 - 3 * Math.sin((Math.PI * (x - 9)) / 22);
+    const spikes: Point[] = [{ x: 8, y: 19 }];
+    for (let i = 0; i < 7; i++) {
+      const x = 9 + i * 3.2;
+      spikes.push({ x: x - 3, y: top(x) - 7 }, { x: x + 1.6, y: top(x + 1.6) + 1 });
+    }
+    spikes.push({ x: 31, y: 15 }, { x: 22, y: 16 }, { x: 12, y: 20 });
+    poly(ctx, spikes, '#9c6b43', '#5d4037', 1);
+    poly(ctx, [{ x: 28, y: 12 }, { x: 31, y: 4 }, { x: 33, y: 13 }], '#f48fb1', OUTLINE, 1);
+    rect(ctx, 32, 15, 3, 3, OUTLINE);
+    rect(ctx, 38, 18, 2, 2, OUTLINE);
+    for (const fx of [12, 19, 25, 31]) poly(ctx, [{ x: fx, y: 26 }, { x: fx + 4, y: 26 }, { x: fx + 3, y: 30 }, { x: fx + 1, y: 30 }], '#b71c1c', null);
   });
+  // Sanoit villagers (Maxime): small green squares with floating green hands and feet.
+  make(scene, 'sanoit', 44, 46, (ctx) => {
+    poly(ctx, [{ x: 10, y: 6 }, { x: 34, y: 6 }, { x: 34, y: 32 }, { x: 10, y: 32 }], '#7cb342');
+    rect(ctx, 16, 14, 4, 6, OUTLINE);
+    rect(ctx, 26, 14, 4, 6, OUTLINE);
+    for (const [x, y] of [[4, 22], [40, 22], [15, 41], [29, 41]]) poly(ctx, regularPolygon(8, 4, x, y), '#7cb342', OUTLINE, 1);
+  });
+  make(scene, 'fish', 30, 18, (ctx) => {
+    poly(ctx, [{ x: 0, y: 2 }, { x: 9, y: 9 }, { x: 0, y: 16 }], '#4fc3f7');
+    poly(ctx, [{ x: 7, y: 9 }, { x: 13, y: 2 }, { x: 24, y: 2 }, { x: 29, y: 9 }, { x: 24, y: 16 }, { x: 13, y: 16 }], '#4fc3f7');
+    rect(ctx, 22, 6, 3, 3, OUTLINE);
+  });
+  make(scene, 'bobber', 10, 12, (ctx) => poly(ctx, [{ x: 5, y: 0 }, { x: 10, y: 6 }, { x: 5, y: 12 }, { x: 0, y: 6 }], '#e53935', '#ffffff', 1));
   make(scene, 'cage', 40, 40, (ctx) => {
     ctx.strokeStyle = '#cfd8dc';
     ctx.lineWidth = 3;
@@ -483,6 +515,7 @@ const SKIES: Record<ThemeId, number[]> = {
   graveyard: [0xa9c6d8, 0xbfd4e0, 0xd3e0e6, 0xe2e9ec],
   sunset: [0x4a2f7a, 0x8e3f7f, 0xe0604a, 0xff9a4a, 0xffc35c],
   dark: [0x07050f, 0x0d0a1a, 0x140f26, 0x1a1330],
+  village: [0x6fb7f0, 0x8fc8f3, 0xb3dbf7, 0xd2ebfb],
 };
 
 /**
@@ -498,7 +531,10 @@ export function drawBackground(scene: Phaser.Scene, worldWidth: number, worldHei
 
   // The sun (or nothing, in the dark world), fixed in the sky.
   const sky = scene.add.graphics().setScrollFactor(0).setDepth(-28);
-  if (theme === 'sunrise') {
+  if (theme === 'village') {
+    sky.fillStyle(0xffe082);
+    fillPoly(sky, regularPolygon(8, 36, width * 0.8, 70, Math.PI / 8));
+  } else if (theme === 'sunrise') {
     sky.fillStyle(0xffe082);
     fillPoly(sky, regularPolygon(8, 60, width * 0.75, height * 0.4, Math.PI / 8));
     sky.fillStyle(0xfff3c4);
@@ -521,8 +557,8 @@ export function drawBackground(scene: Phaser.Scene, worldWidth: number, worldHei
     sky.strokeCircle(width * 0.8, 70, 26);
   }
 
-  const farColor = { sunrise: 0x9a8fc9, graveyard: 0x8a9aa8, sunset: 0x6e3358, dark: 0x1f1838 }[theme];
-  const midColor = { sunrise: 0x6fbf73, graveyard: 0x6f8466, sunset: 0xb5653c, dark: 0x2a2148 }[theme];
+  const farColor = { sunrise: 0x9a8fc9, graveyard: 0x8a9aa8, sunset: 0x6e3358, dark: 0x1f1838, village: 0x8fb0d9 }[theme];
+  const midColor = { sunrise: 0x6fbf73, graveyard: 0x6f8466, sunset: 0xb5653c, dark: 0x2a2148, village: 0x6fbf73 }[theme];
   const far = scene.add.graphics().setScrollFactor(0.2).setDepth(-20);
   far.fillStyle(farColor);
   for (let x = -100; x < worldWidth * 0.2 + width; x += 220) {
@@ -563,6 +599,18 @@ export function drawBackground(scene: Phaser.Scene, worldWidth: number, worldHei
   for (let x = -80; x < worldWidth * 0.5 + width; x += 150) {
     mid.fillTriangle(x, worldHeight - 60, x + 110, 290 + ((x * 13) % 60), x + 220, worldHeight - 60);
   }
+  if (theme === 'village') {
+    // Village houses: walls with pentagon roofs and lit windows.
+    const houses = scene.add.graphics().setScrollFactor(0.7).setDepth(-12);
+    for (let x = 20; x < worldWidth * 0.7 + width; x += 170) {
+      const base = worldHeight - 90;
+      houses.fillStyle(0xc98b4f).fillRect(x, base - 60, 80, 60);
+      houses.fillStyle(0xb23a3a);
+      fillPoly(houses, [{ x: x - 10, y: base - 60 }, { x: x + 40, y: base - 104 }, { x: x + 90, y: base - 60 }]);
+      houses.fillStyle(0xffd54f).fillRect(x + 12, base - 44, 18, 16);
+      houses.fillStyle(0x6d4c41).fillRect(x + 48, base - 36, 20, 36);
+    }
+  }
   if (theme === 'graveyard') {
     // Tombstones (pentagons with a flat base) and bare trees made of triangles.
     const stones = scene.add.graphics().setScrollFactor(0.7).setDepth(-12);
@@ -583,7 +631,7 @@ export function drawBackground(scene: Phaser.Scene, worldWidth: number, worldHei
   }
   if (theme !== 'dark') {
     const clouds = scene.add.graphics().setScrollFactor(0.3).setDepth(-25);
-    const cloudColor = { sunrise: 0xffe9d6, graveyard: 0xf5f5f5, sunset: 0xffb38a, dark: 0 }[theme];
+    const cloudColor = { sunrise: 0xffe9d6, graveyard: 0xf5f5f5, sunset: 0xffb38a, dark: 0, village: 0xffffff }[theme];
     clouds.fillStyle(cloudColor, 0.9);
     for (let x = 60; x < worldWidth * 0.3 + width; x += 340) {
       const y = 60 + ((x * 17) % 90);

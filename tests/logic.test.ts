@@ -3,6 +3,7 @@ import { regularPolygon, starPolygon } from '../src/logic/polygon';
 import { AbilityState } from '../src/logic/abilities';
 import { joinSegments, LevelError, parseLevel } from '../src/logic/level';
 import { CheatCode } from '../src/logic/cheat';
+import { VILLAGE } from '../src/levels/village';
 import { HEDGEHOGS_IN_GAME, WORLDS } from '../src/levels/index';
 import { finalBoss, type Freed, levelKey, loadFreed, recordFreed, saveFreed, totalFreed } from '../src/logic/progress';
 import { eighths, SONGS } from '../src/audio/songs';
@@ -222,5 +223,25 @@ describe('CheatCode', () => {
     const c = new CheatCode('polygonia');
     expect(c.feed('Shift')).toBe(false);
     expect(typeWord(c, 'polygonio').some(Boolean)).toBe(false);
+  });
+});
+
+describe('training village', () => {
+  const lvl = parseLevel(VILLAGE.map);
+
+  it('is a valid 17-row map with a lake, villagers and every ability creature', () => {
+    expect(lvl.rows).toBe(17);
+    expect(VILLAGE.training).toBe(true);
+    expect(lvl.tiles.filter((t) => t.kind === 'water').length).toBeGreaterThan(5);
+    const kinds = new Set(lvl.spawns.map((s) => s.kind));
+    expect(kinds.has('sanoit')).toBe(true);
+    for (const k of ['bing', 'roc', 'braise', 'yata', 'foudre', 'aero', 'feuillou'] as const) expect(kinds.has(k)).toBe(true);
+    expect(kinds.has('hedgehog')).toBe(false);
+  });
+
+  it('has solid ground under the lake', () => {
+    for (const w of lvl.tiles.filter((t) => t.kind === 'water')) {
+      expect(lvl.tiles.some((t) => t.col === w.col && t.row === w.row + 1 && t.kind === 'ground')).toBe(true);
+    }
   });
 });

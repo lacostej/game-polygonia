@@ -4,6 +4,7 @@ import { BootScene } from './scenes/BootScene';
 import { IntroScene } from './scenes/IntroScene';
 import { StageScene } from './scenes/StageScene';
 import { TitleScene } from './scenes/TitleScene';
+import { installTouchControls } from './touch';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -18,6 +19,8 @@ const game = new Phaser.Game({
   },
   scene: [BootScene, TitleScene, IntroScene, StageScene],
 });
+
+installTouchControls();
 
 // Exposed so automated play tests can inspect the running game and its music.
 Object.assign(window, { polygonia: game, polygoniaMusic: music });

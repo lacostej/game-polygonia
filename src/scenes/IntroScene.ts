@@ -68,16 +68,56 @@ function village(g: Phaser.GameObjects.Graphics): void {
   }
 }
 
-/** Daltorko before and after: a grey body and a blue head whose corners melt into a circle as `round` goes 0 to 1. */
-function villager(g: Phaser.GameObjects.Graphics, x: number, round: number): void {
-  fill(g, [{ x: x - 22, y: GROUND - 60 }, { x: x + 22, y: GROUND - 60 }, { x: x + 34, y: GROUND }, { x: x - 34, y: GROUND }], 0x757575);
-  const sides = Math.round(5 + round * 35);
-  fill(g, regularPolygon(sides, 30, x, GROUND - 88), 0x1e64b4);
-  if (round > 0.6) {
-    g.lineStyle(3, 0xd04bff, (round - 0.6) / 0.4);
-    g.strokePoints(regularPolygon(sides, 30, x, GROUND - 88) as unknown as Phaser.Math.Vector2[], true);
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const lerpColor = (a: number, b: number, k: number) => {
+  const c = Phaser.Display.Color.Interpolate.ColorWithColor(
+    Phaser.Display.Color.ValueToColor(a), Phaser.Display.Color.ValueToColor(b), 100, k * 100,
+  );
+  return Phaser.Display.Color.GetColor(c.r, c.g, c.b);
+};
+
+/** Points around a rectangle (k = 0) that melt into an ellipse (k = 1), the same number of points either way. */
+function rectToRound(cx: number, cy: number, w: number, h: number, k: number): Point[] {
+  const pts: Point[] = [];
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    const t = Math.min(w / 2 / Math.abs(c || 1e-6), h / 2 / Math.abs(sn || 1e-6));
+    pts.push({ x: cx + lerp(c * t, (c * w) / 2, k), y: cy + lerp(sn * t, (sn * h) / 2, k) });
   }
-  g.fillStyle(0x1d1b33).fillRect(x - 13, GROUND - 96, 6, 9).fillRect(x + 7, GROUND - 96, 6, 9);
+  return pts;
+}
+
+/**
+ * Daltorko before and after the meteor (Maxime's drawings). Before (`round` = 0): a big green rectangle with
+ * white glasses and floating green hands and feet. After (`round` = 1): his round blue head on a grey cloak,
+ * with round blue hands. The corners melt away as `round` goes from 0 to 1.
+ */
+function daltorko(g: Phaser.GameObjects.Graphics, x: number, round: number): void {
+  if (round > 0) {
+    fill(g, [{ x: x - 26, y: GROUND - 58 }, { x: x + 26, y: GROUND - 58 }, { x: x + 40, y: GROUND }, { x: x - 40, y: GROUND }], 0x757575, round);
+  }
+  const color = lerpColor(0x6abf3a, 0x1e64b4, round);
+  const cy = lerp(GROUND - 62, GROUND - 74, round);
+  const head = rectToRound(x, cy, lerp(96, 76, round), lerp(70, 46, round), round);
+  fill(g, head, color);
+  g.lineStyle(3, round > 0.6 ? 0xd04bff : 0x1d1b33, 1);
+  g.strokePoints(head as unknown as Phaser.Math.Vector2[], true);
+  if (round < 0.5) {
+    // White glasses: two small octagons joined by a bar.
+    g.lineStyle(2, 0x1d1b33, 1 - round * 2).lineBetween(x - 16, cy - 8, x + 16, cy - 8);
+    for (const ex of [x - 18, x + 18]) fill(g, regularPolygon(8, 6, ex, cy - 8), 0xffffff, 1 - round * 2);
+    g.fillStyle(0x1d1b33, 1 - round * 2).fillRect(x - 6, cy + 14, 12, 2);
+  } else {
+    g.fillStyle(0x1d1b33).fillRect(x - 18, cy - 12, 7, 9).fillRect(x + 11, cy - 12, 7, 9);
+    fill(g, [{ x: x - 12, y: cy + 10 }, { x: x - 6, y: cy + 10 }, { x: x - 9, y: cy + 18 }], 0xffffff);
+    fill(g, [{ x: x + 6, y: cy + 10 }, { x: x + 12, y: cy + 10 }, { x: x + 9, y: cy + 18 }], 0xffffff);
+  }
+  // Floating hands (and feet before the change); the corners of the octagons melt too.
+  const sides = Math.round(8 + round * 32);
+  for (const hx of [x - 70, x + 70]) fill(g, regularPolygon(sides, 11, hx, cy + 8 + Math.sin(hx) * 2), color);
+  for (const fx of [x - 30, x + 30]) fill(g, regularPolygon(8, 10, fx, GROUND - 10), 0x6abf3a, 1 - round);
 }
 
 function meteor(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number): void {
@@ -129,7 +169,7 @@ const PANELS: Panel[] = [
       fill(g, [{ x: 560, y: GROUND }, { x: 590, y: GROUND - 14 }, { x: 650, y: GROUND - 14 }, { x: 680, y: GROUND }], 0x5d4037);
       meteor(g, 620, GROUND - 22, 18);
       const x = 380 + ease(t, 300, 2200) * 180;
-      villager(g, x, ease(t, 2600, 4800));
+      daltorko(g, x, ease(t, 2600, 4800));
     },
   },
   {

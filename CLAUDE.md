@@ -28,6 +28,11 @@
   frame, each with its own mood song (`INTRO_SONGS` in `songs.ts`); Space goes on, Esc or Enter skips.
 - **Title screen:** plays its own song (`title`, starts on the first key press if the browser locked audio).
   World select (keys 1 to 4) is off until the cheat code `polygonia` is typed (Jerome); it lasts until reload.
+- **Touch controls** (`src/touch.ts`): DOM hexagon buttons that dispatch real keyboard events (keyCode
+  patched in), so scenes need no touch-specific code. Shown on touch screens or with `?touch=1`.
+- **Training village** (`src/levels/village.ts`, `StageScene` with `{ training: true }`): creatures respawn
+  after 4 s, `~` water tiles are not solid and allow fishing (Down + attack near the shore), `S` Sanoit
+  villagers are decoration. The door returns to the title.
 - **Ending:** `src/logic/progress.ts` keeps the best hedgehog count per level (registry + localStorage).
   The final level spawns Tokiro the armadillo if every hedgehog before it was freed, else Daltorko.
 
@@ -49,8 +54,9 @@
 
 ## Known issues and technical debt
 
-- No sound effects, no touch controls. Only hedgehog progress is saved, not the current level.
+- No sound effects. Only hedgehog progress is saved, not the current level.
 - Enemies only act within about 520 px of Kenshya.
 - Straight enemy shots (Braise, Feuillou, shockwaves) pass through walls; aimed boss shots stop at walls.
 - Bosses' contact damage uses the main sprite only (Pentragon's body chain and boss hands are harmless).
+- In the village, burnt wood and broken cracked floors do not come back until the village is re-entered.
 - Bundle is about 1.85 MB (Phaser and Tone.js); fine for a prototype.

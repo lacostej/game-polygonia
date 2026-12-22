@@ -15,6 +15,13 @@ free per level. The full game is planned in Godot later.
 
 Hedgehog progress is saved in the browser (`localStorage`).
 
+The title menu also opens **Kenshya's village**, a training ground: every ability creature comes back after
+being beaten, and at the lake you can fish (stand on the shore, hold Down and press Attack, then Attack again
+when the bobber dips).
+
+On phones and tablets, on-screen buttons appear (move, down, jump, attack, drop, pause). Add `?touch=1` to the
+address to show them on a computer.
+
 Design document: https://claude.ai/artifact/LFhmqKoK8HuQhG2WJb4qFr
 
 ## Requirements
@@ -47,6 +54,7 @@ Every push to `main` builds the game and publishes it with GitHub Pages
 | Attack / use ability (hold for Stone and Fire) | J or X |
 | Drop the current ability | K or C |
 | Music on/off | M |
+| Fish (at the village lake) | hold Down (or S), press J / X |
 | Pause menu (Esc again to resume, Enter or Q to quit to the title) | Esc |
 | Next panel / skip the opening story | Space / Esc |
 | Pick a world on the title screen (first type the secret word `polygonia` there; off by default) | 1 to 4 |
@@ -58,6 +66,7 @@ index.html              page shell
 src/main.ts             Phaser game config
 src/art.ts              builds every texture from polygons at start-up (no image files)
 src/controls.ts         keyboard mapping
+src/touch.ts            on-screen buttons for touch screens (they press the same keys)
 src/scenes/BootScene    "click or press any key" screen, shown only while the browser blocks sound
 src/scenes/TitleScene   title screen with the nonagon planet
 src/scenes/IntroScene   the opening story in animated panels (Space: next, Esc: skip)
@@ -66,7 +75,7 @@ src/entities/Player     Kenshya: movement, floating hands and feet
 src/entities/Enemy      enemy types, behaviours and the five bosses
 src/logic/              pure TypeScript (no Phaser): polygons, ability rules, level parser, hedgehog progress
 src/audio/              songs as note data (songs.ts) and the Tone.js player (music.ts)
-src/levels/             text maps (world1.ts to world4.ts, legend in world1.ts); index.ts lists the worlds
+src/levels/             text maps (world1.ts to world4.ts, village.ts; legend in world1.ts); index.ts lists the worlds
 tests/                  Vitest unit tests for src/logic and the level maps
 ```
 

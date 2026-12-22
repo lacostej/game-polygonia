@@ -2,7 +2,8 @@
 
 export const TILE = 32;
 
-export type TileKind = 'ground' | 'platform' | 'wood' | 'cracked';
+/** Water is not solid: Kenshya can wade in it and fish from its shore. */
+export type TileKind = 'ground' | 'platform' | 'wood' | 'cracked' | 'water';
 export type SpawnKind =
   | 'wobbit'
   | 'flapgon'
@@ -18,13 +19,15 @@ export type SpawnKind =
   | 'feuillou'
   | 'boss'
   | 'food'
-  | 'hedgehog';
+  | 'hedgehog'
+  | 'sanoit';
 
 export const TILE_CHARS: Record<string, TileKind> = {
   '#': 'ground',
   '=': 'platform',
   W: 'wood',
   C: 'cracked',
+  '~': 'water',
 };
 
 export const SPAWN_CHARS: Record<string, SpawnKind> = {
@@ -43,6 +46,7 @@ export const SPAWN_CHARS: Record<string, SpawnKind> = {
   M: 'boss',
   F: 'food',
   h: 'hedgehog',
+  S: 'sanoit',
 };
 
 export interface Cell {

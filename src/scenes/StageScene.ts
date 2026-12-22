@@ -9,6 +9,8 @@ import { starPolygon } from '../logic/polygon';
 import { parseLevel, type ParsedLevel, type SpawnKind, TILE, type TileKind } from '../logic/level';
 import { HEDGEHOGS_IN_GAME, WORLDS } from '../levels/index';
 import type { BossKind, LevelDef, WorldDef } from '../levels/types';
+import { VILLAGE_WORLD } from '../levels/village';
+import type { Cell, SpawnKind as Kind } from '../logic/level';
 import { finalBoss, type Freed, levelKey, loadFreed, recordFreed, saveFreed, totalFreed } from '../logic/progress';
 
 type Tile = Phaser.Physics.Arcade.Image & { kind: TileKind; col: number; row: number };
@@ -43,6 +45,8 @@ const SHARD_LIFETIME_MS = 6000;
 
 /** What a stage starts with: which level, and the ability carried over from the last one. */
 export interface StageData {
+  /** Kenshya's village, the training ground. */
+  training?: boolean;
   world?: number;
   level?: number;
   ability?: AbilityId;
@@ -84,6 +88,16 @@ export class StageScene extends Phaser.Scene {
   };
 
   private worldIndex = 0;
+  private training = false;
+  private water = new Set<string>();
+  private fishCaught = 0;
+  private fishing: {
+    biteAt: number;
+    until: number;
+    bobber: Phaser.GameObjects.Image;
+    line: Phaser.GameObjects.Graphics;
+    alert?: Phaser.GameObjects.Text;
+  } | null = null;
   private levelIndex = 0;
   private startAbility: AbilityId = 'none';
 
@@ -92,13 +106,14 @@ export class StageScene extends Phaser.Scene {
   }
 
   init(data: StageData): void {
+    this.training = !!data.training;
     this.worldIndex = Phaser.Math.Clamp(data.world ?? 0, 0, WORLDS.length - 1);
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, this.world.levels.length - 1);
     this.startAbility = data.ability ?? 'none';
   }
 
   private get world(): WorldDef {
-    return WORLDS[this.worldIndex];
+    return this.training ? VILLAGE_WORLD : WORLDS[this.worldIndex];
   }
 
   private get levelDef(): LevelDef {
@@ -112,6 +127,9 @@ export class StageScene extends Phaser.Scene {
   create(): void {
     this.grid.clear();
     this.darkness = null;
+    this.water.clear();
+    this.fishing = null;
+    this.fishCaught = 0;
     this.savedTokiro = false;
     this.strikes = [];
     this.boss = null;
@@ -169,7 +187,7 @@ export class StageScene extends Phaser.Scene {
     // If the browser kept audio locked, the next key press or click unlocks it.
     this.input.keyboard?.once('keydown', () => music.unlock());
     this.input.once('pointerdown', () => music.unlock());
-    this.banner(`${this.worldIndex + 1}-${this.levelIndex + 1}  ${this.levelDef.name}`, 0xffffff);
+    this.banner(this.training ? this.levelDef.name : `${this.worldIndex + 1}-${this.levelIndex + 1}  ${this.levelDef.name}`, 0xffffff);
   }
 
   // ---------- Building the stage ----------
@@ -178,6 +196,12 @@ export class StageScene extends Phaser.Scene {
     const isGround = (c: number, r: number) => this.level.tiles.some((t) => t.col === c && t.row === r && t.kind === 'ground');
     for (const t of this.level.tiles) {
       const x = t.col * TILE + TILE / 2;
+      if (t.kind === 'water') {
+        // Water is not solid: it is drawn over Kenshya, who can wade in it.
+        this.add.image(x, t.row * TILE + TILE / 2, 'tile-water').setDepth(20);
+        this.water.add(`${t.col},${t.row}`);
+        continue;
+      }
       let key: string;
       const theme = this.world.theme;
       if (t.kind === 'ground') key = isGround(t.col, t.row - 1) ? `tile-dirt-${theme}` : `tile-grass-${theme}`;
@@ -212,12 +236,12 @@ export class StageScene extends Phaser.Scene {
     for (const s of this.level.spawns) {
       const cx = s.col * TILE + TILE / 2;
       const bottom = (s.row + 1) * TILE;
-      const enemySpawn = ENEMY_SPAWNS[s.kind];
-      if (enemySpawn) {
-        const e = new Enemy(this, cx, bottom - 20, enemySpawn.kind, enemySpawn.corrupted);
-        this.enemies.add(e);
-        if (enemySpawn.kind === 'flapgon') e.body.setAllowGravity(false);
-        if (enemySpawn.kind === 'spikey') e.body.setAllowGravity(false);
+      if (ENEMY_SPAWNS[s.kind]) {
+        this.spawnEnemy(s);
+      } else if (s.kind === 'sanoit') {
+        // Friendly villagers stroll back and forth.
+        const v = this.add.image(cx, bottom - 23, 'sanoit').setDepth(5);
+        this.tweens.add({ targets: v, x: cx + 70, yoyo: true, repeat: -1, duration: 2200, ease: 'Sine.InOut', onYoyo: () => v.setFlipX(true), onRepeat: () => v.setFlipX(false) });
       } else if (s.kind === 'boss') {
         this.boss = this.makeBoss(this.levelDef.boss ?? 'triangulo', cx, bottom);
         this.enemies.add(this.boss);
@@ -233,6 +257,14 @@ export class StageScene extends Phaser.Scene {
         h.setData('hog', `hedgehog-${s.col}`);
       }
     }
+  }
+
+  private spawnEnemy(s: Cell & { kind: Kind }): void {
+    const spec = ENEMY_SPAWNS[s.kind]!;
+    const e = new Enemy(this, s.col * TILE + TILE / 2, (s.row + 1) * TILE - 20, spec.kind, spec.corrupted);
+    e.setData('spawn', s);
+    this.enemies.add(e);
+    if (spec.kind === 'flapgon' || spec.kind === 'spikey') e.body.setAllowGravity(false);
   }
 
   /** The final level's boss depends on the hedgehogs: all freed means Tokiro, otherwise Daltorko. */
@@ -354,6 +386,7 @@ export class StageScene extends Phaser.Scene {
       const cam = this.cameras.main;
       this.darkness.setPosition(this.player.x - cam.scrollX, this.player.y - cam.scrollY);
     }
+    if (this.updateFishing(time)) return;
     this.player.update(this.controls, time);
     const fallLimit = this.level.rows * TILE + 100;
     for (const e of this.enemies.getChildren() as Enemy[]) {
@@ -374,6 +407,72 @@ export class StageScene extends Phaser.Scene {
       if (time > (s.getData('dieAt') as number)) s.destroy();
     }
     if (this.player.y > this.level.rows * TILE + 60 && !this.player.frozen) this.playerDied();
+  }
+
+  // ---------- Fishing (training village) ----------
+
+  private waterNear(): { x: number; y: number } | null {
+    const p = this.player;
+    const col = Math.floor(p.x / TILE);
+    const row = Math.floor((p.body.bottom + 2) / TILE);
+    for (let k = 0; k <= 2; k++) {
+      const c = col + p.facing * k;
+      if (this.water.has(`${c},${row}`)) return { x: c * TILE + TILE / 2 + p.facing * 20, y: row * TILE + 2 };
+    }
+    return null;
+  }
+
+  /** Down + attack near water casts a line; attack again when the bobber dips. Returns true while fishing. */
+  private updateFishing(time: number): boolean {
+    const p = this.player;
+    const c = this.controls;
+    if (!this.fishing) {
+      if (!this.water.size || !p.onGround || !c.down()) return false;
+      const spot = this.waterNear();
+      if (!spot || !c.attackPressed()) return false;
+      p.setVelocityX(0);
+      const line = this.add.graphics().setDepth(21);
+      const bobber = this.add.image(spot.x, spot.y, 'bobber').setDepth(22);
+      this.fishing = { biteAt: time + Phaser.Math.Between(1500, 4000), until: 0, bobber, line };
+      return true;
+    }
+    const f = this.fishing;
+    p.setVelocityX(0);
+    p.syncLimbs(time);
+    const tipX = p.x + p.facing * 36;
+    const tipY = p.y - 40;
+    f.line.clear();
+    f.line.lineStyle(4, 0x8d6e63).lineBetween(p.x + p.facing * 12, p.y - 2, tipX, tipY);
+    f.line.lineStyle(1, 0xffffff).lineBetween(tipX, tipY, f.bobber.x, f.bobber.y);
+    const biting = time > f.biteAt;
+    f.bobber.y = (f.bobber.getData('y0') ?? f.bobber.setData('y0', f.bobber.y).y) + (biting ? 6 : Math.sin(time / 300) * 2);
+    if (biting && !f.alert) {
+      f.alert = this.add.text(p.x, p.y - 70, '!', { fontFamily: 'Arial Black', fontSize: '40px', color: '#ffca28', stroke: '#1d1b33', strokeThickness: 6 }).setOrigin(0.5).setDepth(30);
+      f.until = time + 900;
+    }
+    const pressed = c.attackPressed();
+    if (biting && pressed) {
+      this.fishCaught++;
+      const fish = this.add.image(f.bobber.x, f.bobber.y, 'fish').setDepth(23).setTint(Phaser.Display.Color.HSVToRGB(Math.random(), 0.5, 1).color);
+      this.tweens.add({ targets: fish, x: p.x, y: p.y - 50, angle: 360, duration: 600, ease: 'Quad.Out', onComplete: () => this.tweens.add({ targets: fish, alpha: 0, delay: 600, duration: 300, onComplete: () => fish.destroy() }) });
+      this.banner(`Fish caught! (${this.fishCaught})`, 0x4fc3f7);
+      this.stopFishing();
+    } else if (biting && time > f.until) {
+      this.banner('It got away...', 0xffffff);
+      this.stopFishing();
+    } else if (pressed || c.jumpPressed() || c.left() || c.right()) {
+      this.stopFishing();
+    }
+    this.updateHud();
+    return true;
+  }
+
+  private stopFishing(): void {
+    if (!this.fishing) return;
+    this.fishing.bobber.destroy();
+    this.fishing.line.destroy();
+    this.fishing.alert?.destroy();
+    this.fishing = null;
   }
 
   private updateStrikes(time: number): void {
@@ -527,6 +626,9 @@ export class StageScene extends Phaser.Scene {
     this.burst(e.x, e.y, 16, e.corrupted ? 0xd04bff : 0xffffff);
     if (e.ability !== 'none') this.spawnShard(e.ability, e.x, e.y - 10, 0, -320, 250);
     if (e === this.boss) this.onBossDefeated();
+    // In the training village, beaten creatures come back.
+    const spawn = e.getData('spawn') as (Cell & { kind: Kind }) | undefined;
+    if (this.training && spawn) this.time.delayedCall(4000, () => this.spawnEnemy(spawn));
   }
 
   onBossAwake(boss: BossBase): void {
@@ -662,7 +764,9 @@ export class StageScene extends Phaser.Scene {
     this.hud.ability.setText(`Ability: ${a.name}`).setColor(`#${a.color.toString(16).padStart(6, '0')}`);
     const drop = this.player.abilities.hasAbility ? '   |   K / C: drop' : '';
     this.hud.hint.setText(`J / X: ${a.hint}${drop}`);
-    this.hud.hedgehogs.setText(`Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}`);
+    this.hud.hedgehogs.setText(
+      this.training ? `Fish caught: ${this.fishCaught}` : `Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}`,
+    );
     const showBoss = !!this.boss && this.boss.awake && !this.boss.dead;
     for (const o of [this.hud.bossBar, this.hud.bossBack, this.hud.bossLabel]) o.setVisible(showBoss);
     if (this.boss && showBoss) this.hud.bossBar.width = 300 * Math.max(0, this.boss.hp / this.boss.maxHp);
@@ -674,10 +778,16 @@ export class StageScene extends Phaser.Scene {
     this.player.setVelocity(0, -400);
     this.player.body.checkCollision.none = true;
     this.banner('Ouch! Try again', 0xffffff);
-    this.time.delayedCall(1400, () => this.scene.restart({ world: this.worldIndex, level: this.levelIndex }));
+    this.time.delayedCall(1400, () => this.scene.restart({ training: this.training, world: this.worldIndex, level: this.levelIndex }));
   }
 
   private stageClear(): void {
+    if (this.training) {
+      // The village door goes back to the title screen.
+      this.finished = true;
+      this.scene.start('title');
+      return;
+    }
     this.finished = true;
     this.physics.pause();
     this.player.frozen = true;
