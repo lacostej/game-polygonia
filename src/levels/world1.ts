@@ -217,7 +217,7 @@ const bossApproach = [
 /** Boss arena: Triangulo. The goal door opens when the boss is beaten. */
 const arena = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
-  '....h.........................',
+  '....h....................F....',
   '...==....................==...',
   SKY,
   '..................M...........',

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { AbilityId } from '../logic/abilities';
+import { BOSS_TUNING, pick } from '../logic/bosses';
 import { TILE } from '../logic/level';
 import type { StageScene } from '../scenes/StageScene';
 import type { Player } from './Player';
@@ -230,7 +231,7 @@ export abstract class BossBase extends Enemy {
     super(scene, x, y, 'wobbit', false, texture);
     this.maxHp = maxHp;
     this.hp = maxHp;
-    this.hitInvulnMs = 450;
+    this.hitInvulnMs = 350;
     this.setDepth(11);
   }
 
@@ -304,12 +305,12 @@ export class Triangulo extends BossBase {
   private wasAirborne = false;
 
   constructor(scene: StageScene, x: number, y: number) {
-    super(scene, x, y, 'triangulo', 12);
+    super(scene, x, y, 'triangulo', BOSS_TUNING.triangulo.hp);
     this.body.setSize(76, 96).setOffset(22, 16);
   }
 
   protected override onWake(time: number): void {
-    this.nextHopAt = time + 800;
+    this.nextHopAt = time + BOSS_TUNING.triangulo.firstAttackMs;
   }
 
   protected act(time: number, player: Player): void {
@@ -318,16 +319,17 @@ export class Triangulo extends BossBase {
       if (this.wasAirborne) {
         this.setVelocityX(0);
         this.scene.cameras.main.shake(150, 0.01);
-        if (this.hops % 2 === 0) {
+        if (this.hops % 3 === 0) {
           const y = this.body.bottom - 13;
-          this.stage.spawnEnemyShot('shockwave', this.x - 50, y, -240, 2500);
-          this.stage.spawnEnemyShot('shockwave', this.x + 50, y, 240, 2500);
+          const v = BOSS_TUNING.triangulo.shotSpeed;
+          this.stage.spawnEnemyShot('shockwave', this.x - 50, y, -v, 2500);
+          this.stage.spawnEnemyShot('shockwave', this.x + 50, y, v, 2500);
         }
       }
       if (time > this.nextHopAt) {
         this.hops++;
-        this.setVelocity(Math.sign(dx) * 170, -620);
-        this.nextHopAt = time + (this.angry ? 750 : 1150);
+        this.setVelocity(Math.sign(dx) * 130, -560);
+        this.nextHopAt = time + pick(BOSS_TUNING.triangulo.attackEveryMs, this.angry);
       }
     }
     this.wasAirborne = !this.onGround;
@@ -350,7 +352,7 @@ export class Skelocto extends BossBase {
   private swoopUntil = 0;
 
   constructor(scene: StageScene, x: number, y: number) {
-    super(scene, x, y, 'skelocto', 14);
+    super(scene, x, y, 'skelocto', BOSS_TUNING.skelocto.hp);
     this.body.setSize(100, 84).setOffset(20, 14);
     for (let i = 0; i < 2; i++) this.limbs.push(scene.add.image(x, y, 'skelocto-hand').setDepth(12));
   }
@@ -360,7 +362,7 @@ export class Skelocto extends BossBase {
   }
 
   protected override onWake(time: number): void {
-    this.nextAttackAt = time + 1200;
+    this.nextAttackAt = time + BOSS_TUNING.skelocto.firstAttackMs;
   }
 
   protected act(time: number, player: Player): void {
@@ -374,15 +376,15 @@ export class Skelocto extends BossBase {
     this.setVelocity(Phaser.Math.Clamp((targetX - this.x) * 1.5, -160, 160), (hoverY - this.y) * 3);
     if (time > this.nextAttackAt) {
       this.attacks++;
-      this.nextAttackAt = time + (this.angry ? 1300 : 1800);
+      this.nextAttackAt = time + pick(BOSS_TUNING.skelocto.attackEveryMs, this.angry);
       if (this.attacks % 3 === 0) {
-        const v = aim(this.x, this.y, player, this.angry ? 420 : 340);
+        const v = aim(this.x, this.y, player, this.angry ? 360 : 300);
         this.setVelocity(v.vx, v.vy);
         this.swoopUntil = time + 900;
       } else {
-        const n = this.angry ? 5 : 3;
+        const n = pick(BOSS_TUNING.skelocto.shots, this.angry);
         for (let i = 0; i < n; i++) {
-          const v = aim(this.x, this.y + 20, player, 230, (i - (n - 1) / 2) * 0.28);
+          const v = aim(this.x, this.y + 20, player, BOSS_TUNING.skelocto.shotSpeed, (i - (n - 1) / 2) * 0.28);
           this.stage.spawnEnemyShot('bone', this.x, this.y + 20, v.vx, 3000, v.vy, true);
         }
       }
@@ -407,7 +409,7 @@ export class Pentragon extends BossBase {
   private phase = 0;
 
   constructor(scene: StageScene, x: number, y: number) {
-    super(scene, x, y, 'pentragon-head', 16);
+    super(scene, x, y, 'pentragon-head', BOSS_TUNING.pentragon.hp);
     this.body.setSize(64, 46).setOffset(8, 12);
     this.setDepth(13);
     for (let i = 0; i < 8; i++) {
@@ -422,20 +424,21 @@ export class Pentragon extends BossBase {
   }
 
   protected override onWake(time: number): void {
-    this.nextFireAt = time + 1500;
+    this.nextFireAt = time + BOSS_TUNING.pentragon.firstAttackMs;
   }
 
   protected act(time: number, player: Player): void {
-    this.phase += (this.angry ? 1.5 : 1) * (this.scene.game.loop.delta / 1000) * 0.9;
+    this.phase += (this.angry ? 1.3 : 1) * (this.scene.game.loop.delta / 1000) * 0.9;
     const tx = this.baseX - 150 + Math.sin(this.phase) * 300;
     const ty = this.baseY + Math.sin(this.phase * 2) * 90;
     this.setVelocity((tx - this.x) * 4, (ty - this.y) * 4);
     this.setFlipX(this.body.velocity.x > 0);
     if (time > this.nextFireAt) {
-      this.nextFireAt = time + (this.angry ? 1400 : 2100);
+      this.nextFireAt = time + pick(BOSS_TUNING.pentragon.attackEveryMs, this.angry);
       const mouthX = this.x + (this.flipX ? 34 : -34);
-      for (let i = 0; i < 3; i++) {
-        const v = aim(mouthX, this.y + 6, player, 260, (i - 1) * 0.2);
+      const n = pick(BOSS_TUNING.pentragon.shots, this.angry);
+      for (let i = 0; i < n; i++) {
+        const v = aim(mouthX, this.y + 6, player, BOSS_TUNING.pentragon.shotSpeed, (i - (n - 1) / 2) * 0.22);
         this.stage.spawnEnemyShot('fireball', mouthX, this.y + 6, v.vx, 3000, v.vy, true);
       }
     }
@@ -464,7 +467,7 @@ export class Daltorko extends BossBase {
   private spots: { x: number; y: number }[];
 
   constructor(scene: StageScene, x: number, y: number) {
-    super(scene, x, y, 'daltorko-cloaked', 18);
+    super(scene, x, y, 'daltorko-cloaked', BOSS_TUNING.daltorko.hp);
     this.body.setSize(70, 96).setOffset(13, 12);
     for (let i = 0; i < 2; i++) this.limbs.push(scene.add.image(x, y, 'daltorko-hand').setDepth(12));
     this.spots = [
@@ -478,7 +481,7 @@ export class Daltorko extends BossBase {
   }
 
   protected override onWake(time: number): void {
-    this.nextMoveAt = time + 1500;
+    this.nextMoveAt = time + BOSS_TUNING.daltorko.firstAttackMs;
   }
 
   protected act(time: number, player: Player): void {
@@ -490,11 +493,11 @@ export class Daltorko extends BossBase {
       this.stage.onBossChange('The cloak is off: Daltorko!');
     }
     if (time < this.nextMoveAt) return;
-    this.nextMoveAt = time + (this.unmasked ? 1700 : 2400);
+    this.nextMoveAt = time + pick(BOSS_TUNING.daltorko.attackEveryMs, this.unmasked);
     // Throw orbs at Kenshya, then vanish and reappear somewhere else.
-    const n = this.unmasked ? 5 : 3;
+    const n = pick(BOSS_TUNING.daltorko.shots, this.unmasked);
     for (let i = 0; i < n; i++) {
-      const v = aim(this.x, this.y, player, this.unmasked ? 240 : 200, (i - (n - 1) / 2) * 0.3);
+      const v = aim(this.x, this.y, player, BOSS_TUNING.daltorko.shotSpeed + (this.unmasked ? 30 : 0), (i - (n - 1) / 2) * 0.3);
       this.stage.spawnEnemyShot('orb', this.x, this.y, v.vx, 3500, v.vy, true);
     }
     this.scene.time.delayedCall(700, () => {
@@ -526,7 +529,7 @@ export class Tokiro extends BossBase {
   private rollDir = 1;
 
   constructor(scene: StageScene, x: number, y: number) {
-    super(scene, x, y, 'tokiro-armadillo', 14);
+    super(scene, x, y, 'tokiro-armadillo', BOSS_TUNING.tokiro.hp);
     this.walkBody();
   }
 
@@ -544,7 +547,7 @@ export class Tokiro extends BossBase {
   }
 
   protected override onWake(time: number): void {
-    this.switchAt = time + 2500;
+    this.switchAt = time + BOSS_TUNING.tokiro.firstAttackMs;
   }
 
   protected act(time: number, player: Player): void {
@@ -556,18 +559,18 @@ export class Tokiro extends BossBase {
         this.body.setSize(56, 56).setOffset(4, 4);
         this.rollDir = dx > 0 ? 1 : -1;
         this.setVelocityY(-300);
-        this.switchAt = time + (this.angry ? 3600 : 3000);
+        this.switchAt = time + (this.angry ? 3000 : 2600);
       } else {
         this.setAngle(0);
         this.walkBody();
-        this.switchAt = time + (this.angry ? 1800 : 2500);
+        this.switchAt = time + pick(BOSS_TUNING.tokiro.attackEveryMs, this.angry);
       }
     }
     if (this.rolling) {
       if (this.body.blocked.left) this.rollDir = 1;
       if (this.body.blocked.right) this.rollDir = -1;
-      this.setVelocityX(this.rollDir * (this.angry ? 380 : 320));
-      if (this.onGround && Phaser.Math.Between(0, 60) === 0) this.setVelocityY(-520);
+      this.setVelocityX(this.rollDir * (BOSS_TUNING.tokiro.shotSpeed + (this.angry ? 50 : 0)));
+      if (this.onGround && Phaser.Math.Between(0, 90) === 0) this.setVelocityY(-460);
       this.angle += this.rollDir * 12;
     } else {
       this.setVelocityX(Math.sign(dx) * (this.angry ? 110 : 80));

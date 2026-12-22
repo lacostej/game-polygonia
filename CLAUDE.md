@@ -20,6 +20,8 @@
 - **Worlds** (`src/levels/index.ts`): each has a theme (tiles and background in `art.ts`, `THEMES`/`SKIES`),
   a song and 4 levels; the last one names its boss (`LevelDef.boss`). The dark world draws a `darkness`
   overlay with an octagon of light that follows Kenshya; bosses and enemy shots are drawn above it.
+- **Boss difficulty** lives in `src/logic/bosses.ts` (`BOSS_TUNING`: hp, attack intervals, shots, speeds),
+  rising from Triangulo (gentle, Jerome found him too hard) to the final fight; a test keeps the order.
 - **Bosses** extend `BossBase` (wake within 480 px, health bar, no knock-back, no freezing). Floating limbs
   and Pentragon's pentagon chain are plain images synced each frame. Call `afterAdd()` after adding a boss to
   the enemy group (the group resets body settings).

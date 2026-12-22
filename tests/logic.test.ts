@@ -3,6 +3,7 @@ import { regularPolygon, starPolygon } from '../src/logic/polygon';
 import { AbilityState } from '../src/logic/abilities';
 import { joinSegments, LevelError, parseLevel } from '../src/logic/level';
 import { CheatCode } from '../src/logic/cheat';
+import { BOSS_ORDER, BOSS_TUNING, pick } from '../src/logic/bosses';
 import { VILLAGE } from '../src/levels/village';
 import { HEDGEHOGS_IN_GAME, WORLDS } from '../src/levels/index';
 import { finalBoss, type Freed, levelKey, loadFreed, recordFreed, saveFreed, totalFreed } from '../src/logic/progress';
@@ -242,6 +243,22 @@ describe('training village', () => {
   it('has solid ground under the lake', () => {
     for (const w of lvl.tiles.filter((t) => t.kind === 'water')) {
       expect(lvl.tiles.some((t) => t.col === w.col && t.row === w.row + 1 && t.kind === 'ground')).toBe(true);
+    }
+  });
+});
+
+describe('boss difficulty', () => {
+  it('rises from Triangulo to the final fight', () => {
+    const hp = BOSS_ORDER.map((b) => BOSS_TUNING[b].hp);
+    for (let i = 1; i < hp.length; i++) expect(hp[i]).toBeGreaterThanOrEqual(hp[i - 1]);
+    expect(BOSS_TUNING.triangulo.hp).toBeLessThan(BOSS_TUNING.daltorko.hp);
+  });
+
+  it('attacks faster only when angry', () => {
+    for (const b of BOSS_ORDER) {
+      const [calm, angry] = BOSS_TUNING[b].attackEveryMs;
+      expect(angry).toBeLessThan(calm);
+      expect(pick([calm, angry], false)).toBe(calm);
     }
   });
 });
