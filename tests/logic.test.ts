@@ -3,6 +3,7 @@ import { regularPolygon, starPolygon } from '../src/logic/polygon';
 import { AbilityState } from '../src/logic/abilities';
 import { joinSegments, LevelError, parseLevel } from '../src/logic/level';
 import { CheatCode } from '../src/logic/cheat';
+import { joystickKeys } from '../src/logic/joystick';
 import { BOSS_ORDER, BOSS_TUNING, pick } from '../src/logic/bosses';
 import { VILLAGE } from '../src/levels/village';
 import { HEDGEHOGS_IN_GAME, WORLDS } from '../src/levels/index';
@@ -260,5 +261,19 @@ describe('boss difficulty', () => {
       expect(angry).toBeLessThan(calm);
       expect(pick([calm, angry], false)).toBe(calm);
     }
+  });
+});
+
+describe('joystick', () => {
+  it('presses nothing near the centre', () => {
+    expect(joystickKeys(5, 5, 50)).toEqual({ left: false, right: false, up: false, down: false });
+  });
+  it('walks sideways without jumping or crouching on a slight tilt', () => {
+    expect(joystickKeys(40, -20, 50)).toEqual({ left: false, right: true, up: false, down: false });
+    expect(joystickKeys(-40, 20, 50)).toEqual({ left: true, right: false, up: false, down: false });
+  });
+  it('presses up or down on a clear push', () => {
+    expect(joystickKeys(0, -45, 50).up).toBe(true);
+    expect(joystickKeys(0, 40, 50).down).toBe(true);
   });
 });

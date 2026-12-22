@@ -19,8 +19,10 @@ The title menu also opens **Kenshya's village**, a training ground: every abilit
 being beaten, and at the lake you can fish (stand on the shore, hold Down and press Attack, then Attack again
 when the bobber dips).
 
-On phones and tablets, on-screen buttons appear (move, down, jump, attack, drop, pause). Add `?touch=1` to the
-address to show them on a computer.
+On phones and tablets, on-screen controls appear: a round joystick on the left, A (jump) and B (attack) on the
+right, and Drop, Pause and Full screen at the top. Add `?touch=1` to the address to show them on a computer.
+iPhone Safari cannot show a web page full screen: there, the full screen button explains how to add the game to
+the home screen (`public/manifest.webmanifest`), which opens it full screen.
 
 Design document: https://claude.ai/artifact/LFhmqKoK8HuQhG2WJb4qFr
 

@@ -1,0 +1,10 @@
+{
+  "name": "Polygonia",
+  "short_name": "Polygonia",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1d1b33",
+  "theme_color": "#1d1b33",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
