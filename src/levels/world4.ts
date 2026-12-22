@@ -2,8 +2,8 @@
  * World 4: Shadow Realm, very dark: only the light around Kenshya shows the way.
  * Daltorko's corruption is everywhere. The last level is his floating castle. Legend: see world1.ts.
  */
-import { joinSegments } from '../logic/level';
 import { seg } from './segments';
+import { grow } from './challenges';
 import type { LevelDef } from './types';
 
 // ---------- Level 1: Shadow Path ----------
@@ -116,8 +116,8 @@ const throneRoom = seg({
 });
 
 export const WORLD_4: LevelDef[] = [
-  { name: 'Shadow Path', map: joinSegments([shadowStart, shadowSpikes, shadowShed]) },
-  { name: 'Black Spires', map: joinSegments([spiresStart, spires, spireVault]) },
-  { name: 'Castle Gate', map: joinSegments([gateStart, woodGate, castleWall, gatehouse]) },
-  { name: 'Floating Castle', map: joinSegments([castleApproach, throneRoom]), boss: 'final' },
+  { name: 'Shadow Path', map: grow(3, 0, [shadowStart, shadowSpikes, shadowShed]) },
+  { name: 'Black Spires', map: grow(3, 1, [spiresStart, spires, spireVault]) },
+  { name: 'Castle Gate', map: grow(3, 2, [gateStart, woodGate, castleWall, gatehouse]) },
+  { name: 'Floating Castle', map: grow(3, 3, [castleApproach, throneRoom], true), boss: 'final' },
 ];

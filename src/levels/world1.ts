@@ -9,8 +9,8 @@
  *         ^ Spikey   G corrupted Bing   R corrupted Roc   M boss (Triangulo)
  * Creature designs and names are Maxime's.
  */
-import { joinSegments } from '../logic/level';
 import { GROUND, SKY } from './segments';
+import { grow } from './challenges';
 import type { LevelDef } from './types';
 
 /** Start: learn to run, jump and strike. */
@@ -226,8 +226,8 @@ const arena = [
 ];
 
 export const WORLD_1: LevelDef[] = [
-  { name: 'Trigon Meadows', map: joinSegments([start, pit, fire, woodAlcove, crackedFloor, corrupted, end1]) },
-  { name: 'Rocky Steps', map: joinSegments([stepsStart, highHedgehog, woodBox, crackedRoom, end2]) },
-  { name: 'Spiky Pass', map: joinSegments([passStart, pitHedgehog, gauntlet, woodCrate, passEnd]) },
-  { name: "Triangulo's Arena", map: joinSegments([bossApproach, arena]), boss: 'triangulo' },
+  { name: 'Trigon Meadows', map: grow(0, 0, [start, pit, fire, woodAlcove, crackedFloor, corrupted, end1]) },
+  { name: 'Rocky Steps', map: grow(0, 1, [stepsStart, highHedgehog, woodBox, crackedRoom, end2]) },
+  { name: 'Spiky Pass', map: grow(0, 2, [passStart, pitHedgehog, gauntlet, woodCrate, passEnd]) },
+  { name: "Triangulo's Arena", map: grow(0, 3, [bossApproach, arena], true), boss: 'triangulo' },
 ];

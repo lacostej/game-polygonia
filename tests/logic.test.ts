@@ -5,6 +5,8 @@ import { joinSegments, LevelError, parseLevel } from '../src/logic/level';
 import { CheatCode, KonamiCode } from '../src/logic/cheat';
 import { joystickKeys } from '../src/logic/joystick';
 import { BOSS_ORDER, BOSS_TUNING, pick } from '../src/logic/bosses';
+import { challengeTier, FIRST_LEVEL_SEGMENTS, interleave, MAX_TIER } from '../src/logic/difficulty';
+import { CHALLENGES } from '../src/levels/challenges';
 import { VILLAGE } from '../src/levels/village';
 import { HEDGEHOGS_IN_GAME, WORLDS } from '../src/levels/index';
 import { finalBoss, type Freed, levelKey, loadFreed, recordFreed, saveFreed, totalFreed } from '../src/logic/progress';
@@ -312,4 +314,44 @@ describe('KonamiCode', () => {
     expect(k.feed('b', 20000)).toBe(false);
     expect(k.waitingForLast).toBe(false);
   });
+});
+
+describe('Levels get gradually longer and harder', () => {
+  const cols = (map: string[]) => map[0].length;
+  const plain = WORLDS.flatMap((w) => w.levels.filter((l) => !l.boss));
+
+  it('keeps level 1-1 as it was, then each level is longer than the one before', () => {
+    expect(cols(plain[0].map)).toBe(FIRST_LEVEL_SEGMENTS * 30);
+    plain.slice(1).forEach((l, i) => expect(cols(l.map)).toBeGreaterThan(cols(plain[i].map)));
+  });
+
+  it('makes boss approaches longer world by world', () => {
+    const bosses = WORLDS.map((w) => cols(w.levels[3].map));
+    bosses.slice(1).forEach((c, i) => expect(c).toBeGreaterThan(bosses[i]));
+  });
+
+  it('uses harder challenges as the game goes on', () => {
+    const tiers = WORLDS.flatMap((_w, wi) => [0, 1, 2].map((li) => challengeTier(wi, li, 0)));
+    tiers.slice(1).forEach((t, i) => expect(t).toBeGreaterThanOrEqual(tiers[i]));
+    expect(challengeTier(3, 2, 1)).toBe(MAX_TIER);
+  });
+
+  it('spreads extra segments between the start and the end', () => {
+    expect(interleave<string | number>(['S', 'a', 'E'], [1, 2, 3])).toEqual(['S', 1, 2, 'a', 3, 'E']);
+    expect(interleave<string | number>(['S', 'E'], [1, 2])).toEqual(['S', 1, 2, 'E']);
+  });
+
+  it.each(Object.entries(CHALLENGES).flatMap(([tier, segs]) => segs.map((s, i) => [`tier ${tier} #${i}`, s] as const)))(
+    'challenge %s is 30 x 17, has no hedgehog, wood or cracked floor, and walkers stand on solid ground',
+    (_name, s) => {
+      expect(s).toHaveLength(17);
+      s.forEach((row) => expect(row).toHaveLength(30));
+      expect(s.join('')).not.toMatch(/[hWCPDM]/);
+      s.forEach((row, r) =>
+        [...row].forEach((ch, c) => {
+          if ('wgreGRyl^'.includes(ch)) expect('#=').toContain(s[r + 1][c]);
+        }),
+      );
+    },
+  );
 });

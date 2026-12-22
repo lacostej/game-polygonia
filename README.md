@@ -72,13 +72,13 @@ src/touch.ts            on-screen buttons for touch screens (they press the same
 src/scenes/BootScene    "click or press any key" screen, shown only while the browser blocks sound
 src/scenes/TitleScene   title screen with the nonagon planet
 src/scenes/LevelSelectScene  secret level select: any level or boss, both final bosses, invincibility
-src/scenes/IntroScene   the opening story in animated panels (Space: next, Esc: skip)
+src/scenes/IntroScene   the opening story and the two endings in animated panels (Space: next, Esc: skip)
 src/scenes/StageScene   the stage: tiles, spawns, combat, abilities, HUD, win and lose
 src/entities/Player     Kenshya: movement, floating hands and feet
 src/entities/Enemy      enemy types, behaviours and the five bosses
 src/logic/              pure TypeScript (no Phaser): polygons, ability rules, level parser, hedgehog progress
 src/audio/              songs as note data (songs.ts) and the Tone.js player (music.ts)
-src/levels/             text maps (world1.ts to world4.ts, village.ts; legend in world1.ts); index.ts lists the worlds
+src/levels/             text maps (world1.ts to world4.ts, village.ts; legend in world1.ts); challenges.ts; index.ts lists the worlds
 tests/                  Vitest unit tests for src/logic and the level maps
 ```
 
@@ -87,5 +87,7 @@ tests/                  Vitest unit tests for src/logic and the level maps
 Open `src/levels/world1.ts` to `world4.ts`. Each level is built from 30-column segments placed side by side;
 `WORLD_1` to `WORLD_4` list the levels in play order. Change characters to move platforms, enemies and
 pickups; the legend is at the top of `world1.ts`.
+Levels get longer and harder as the game goes on: `grow()` adds challenge segments from
+`src/levels/challenges.ts` (4 tiers) between the hand-made ones; `src/logic/difficulty.ts` sets how many.
 `npm test` checks every map: equal row widths, one start, one goal, 2 or 3 hedgehogs (none in the final
 battle), the boss only in the last level, and a Braise before wood and a Roc before cracked floors.

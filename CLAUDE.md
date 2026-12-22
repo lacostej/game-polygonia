@@ -48,6 +48,12 @@
   villagers are decoration. The door returns to the title.
 - **Ending:** `src/logic/progress.ts` keeps the best hedgehog count per level (registry + localStorage).
   The final level spawns Tokiro the armadillo if every hedgehog before it was freed, else Daltorko.
+  After the final clear, `IntroScene` tells one of two endings (`StoryData.ending`: Daltorko beaten, or Tokiro
+  saved), then returns to the title. Story panels time themselves from frame deltas (the scene clock can jump).
+- **Level length and difficulty** (Jerome: gradually longer and harder): `src/logic/difficulty.ts` gives each
+  level a length (1-1 keeps 7 segments, each next level +1, boss approaches +1 per world) and a challenge tier.
+  `src/levels/challenges.ts` holds 4 tiers of challenge segments (no hedgehogs, wood or cracked floors), and
+  `grow()` spreads them between a level's hand-made segments, never before the start or after the end.
 
 ## Conventions
 

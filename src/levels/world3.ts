@@ -1,6 +1,6 @@
 /** World 3: Dragon Dusk, at sunset, where the dragon Pentragon rules the sky. Legend: see world1.ts. */
-import { joinSegments } from '../logic/level';
 import { seg } from './segments';
+import { grow } from './challenges';
 import type { LevelDef } from './types';
 
 // ---------- Level 1: Ember Road ----------
@@ -129,8 +129,8 @@ const pentragonArena = seg({
 });
 
 export const WORLD_3: LevelDef[] = [
-  { name: 'Ember Road', map: joinSegments([emberStart, emberHut, emberGap, emberEnd]) },
-  { name: 'Glowing Dunes', map: joinSegments([dunesStart, dunes, sandCellar, dunesCrate]) },
-  { name: 'Dragon Peaks', map: joinSegments([peaksStart, peaks, skyBridge, peakEnd]) },
-  { name: "Pentragon's Sky", map: joinSegments([pentragonApproach, pentragonArena]), boss: 'pentragon' },
+  { name: 'Ember Road', map: grow(2, 0, [emberStart, emberHut, emberGap, emberEnd]) },
+  { name: 'Glowing Dunes', map: grow(2, 1, [dunesStart, dunes, sandCellar, dunesCrate]) },
+  { name: 'Dragon Peaks', map: grow(2, 2, [peaksStart, peaks, skyBridge, peakEnd]) },
+  { name: "Pentragon's Sky", map: grow(2, 3, [pentragonApproach, pentragonArena], true), boss: 'pentragon' },
 ];

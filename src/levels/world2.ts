@@ -1,6 +1,6 @@
 /** World 2: Bone Hollow, a graveyard in daylight. Three levels, then Skelocto's crypt. Legend: see world1.ts. */
-import { joinSegments } from '../logic/level';
 import { seg } from './segments';
+import { grow } from './challenges';
 import type { LevelDef } from './types';
 
 // ---------- Level 1: Quiet Graves ----------
@@ -129,8 +129,8 @@ const skeloctoArena = seg({
 });
 
 export const WORLD_2: LevelDef[] = [
-  { name: 'Quiet Graves', map: joinSegments([gravesStart, graves, openGrave, woodCrypt, gravesEnd]) },
-  { name: 'Crypt Steps', map: joinSegments([cryptStart, sunkenCrypt, tombSteps, ghostDrop, cryptEnd]) },
-  { name: 'Old Chapel', map: joinSegments([chapelStart, chapelWood, belfry, chapelCellar]) },
-  { name: "Skelocto's Crypt", map: joinSegments([skeloctoApproach, skeloctoArena]), boss: 'skelocto' },
+  { name: 'Quiet Graves', map: grow(1, 0, [gravesStart, graves, openGrave, woodCrypt, gravesEnd]) },
+  { name: 'Crypt Steps', map: grow(1, 1, [cryptStart, sunkenCrypt, tombSteps, ghostDrop, cryptEnd]) },
+  { name: 'Old Chapel', map: grow(1, 2, [chapelStart, chapelWood, belfry, chapelCellar]) },
+  { name: "Skelocto's Crypt", map: grow(1, 3, [skeloctoApproach, skeloctoArena], true), boss: 'skelocto' },
 ];
