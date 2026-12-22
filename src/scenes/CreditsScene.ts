@@ -9,6 +9,7 @@ export const CREDITS: [string, string][] = [
   ['Testing', 'Maxime & Dad'],
   ['Fillings & coding & media', 'Claude'],
   ['Model', 'Anthropic, thanks to the hard work of humanity for thousands of years.'],
+  ['Engine', 'Phaser'],
 ];
 
 /** The game's code, linked from the credits (Jerome). */
