@@ -28,21 +28,33 @@ export function konamiStep(key: string): KonamiStep | null {
   return map[k] ?? null;
 }
 
-/** Watches for the classic Konami code: up up down down left right left right B A. */
-export class KonamiCode {
-  private steps: KonamiStep[] = [];
+/** How long a pause between two steps of the Konami code may last before it starts again. */
+export const KONAMI_PAUSE_MS = 4000;
 
-  /** Feeds one key; returns true when it completes the code. Keys that are not part of it are ignored. */
-  feed(key: string): boolean {
+/**
+ * Watches for the classic Konami code: up up down down left right left right B A.
+ * Forgiving for a thumb on the phone joystick: a step that is not the expected next one (a diagonal, a
+ * wobble that repeats a direction) is skipped instead of starting over. Only a long pause starts over.
+ */
+export class KonamiCode {
+  private done = 0;
+  private last = -Infinity;
+
+  /** Feeds one key at time `now` (ms); returns true when it completes the code. Other keys are ignored. */
+  feed(key: string, now = 0): boolean {
     const step = konamiStep(key);
     if (!step) return false;
-    this.steps = [...this.steps, step].slice(-KONAMI.length);
-    return this.steps.length === KONAMI.length && this.steps.every((s, i) => s === KONAMI[i]);
+    if (now - this.last > KONAMI_PAUSE_MS) this.done = 0;
+    this.last = now;
+    if (step !== KONAMI[this.done]) return false;
+    this.done += 1;
+    if (this.done < KONAMI.length) return false;
+    this.done = 0;
+    return true;
   }
 
-  /** True when the keys so far are the code minus its last step, so the next A must not start the game. */
+  /** True when only the last step (A) is missing. */
   get waitingForLast(): boolean {
-    const n = KONAMI.length - 1;
-    return this.steps.length >= n && this.steps.slice(-n).every((s, i) => s === KONAMI[i]);
+    return this.done === KONAMI.length - 1;
   }
 }

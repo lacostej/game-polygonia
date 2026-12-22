@@ -52,7 +52,7 @@ export class TitleScene extends Phaser.Scene {
         this.tweens.add({ targets: secret, alpha: 0.6, yoyo: true, repeat: -1, duration: 800 });
       }
       const help = isTouchScreen()
-        ? 'Play with the buttons on the screen'
+        ? 'Tap Play to start. In the game, use the buttons on the screen'
         : 'Arrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music    Esc: pause / quit';
       info.setText(`Hedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}\n\n${help}${secret && !isTouchScreen() ? '    L: level select' : ''}`);
     };
@@ -98,17 +98,19 @@ export class TitleScene extends Phaser.Scene {
       b.on('pointerdown', onPick);
       this.tweens.add({ targets: b, scale: 1.06, yoyo: true, repeat: -1, duration: 700 });
     };
-    button(width / 2 - 140, 'Play  (Space)', () => start(0));
-    button(width / 2 + 140, 'Village  (V)', village);
+    const touch = isTouchScreen();
+    button(width / 2 - 140, touch ? 'Play' : 'Play  (Space)', () => start(0));
+    button(width / 2 + 140, touch ? 'Village' : 'Village  (V)', village);
     this.input.keyboard?.once('keydown-V', village);
     const cheat = new CheatCode('polygonia');
     const konami = new KonamiCode();
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
       music.unlock();
       // Space (the phone's A) is also the last step of the Konami code: then it unlocks instead of starting.
+      // On a phone, A only feeds the Konami code: the game starts by tapping Play or Village.
       const lastKonamiStep = konami.waitingForLast;
-      const konamiDone = konami.feed(e.key);
-      if (!konamiDone && !lastKonamiStep && (e.key === ' ' || e.key === 'Enter')) start(0);
+      const konamiDone = konami.feed(e.key, this.time.now);
+      if (!touch && !konamiDone && !lastKonamiStep && (e.key === ' ' || e.key === 'Enter')) start(0);
       if ((cheat.feed(e.key) || konamiDone) && !this.registry.get('worldSelect')) {
         this.registry.set('worldSelect', true);
         refresh();

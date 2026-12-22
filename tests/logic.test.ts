@@ -296,4 +296,20 @@ describe('KonamiCode', () => {
     expect(['ArrowUp', 'ArrowDown', ...seq.slice(2), 'b', 'a'].some((key) => k.feed(key))).toBe(false);
     expect(new KonamiCode().waitingForLast).toBe(false);
   });
+
+  it('forgives a wobbly thumb: diagonals and repeated directions are skipped', () => {
+    const k = new KonamiCode();
+    const wobbly = ['ArrowUp', 'ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+      'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'j'];
+    expect(wobbly.some((key, i) => k.feed(key, i * 300))).toBe(false);
+    expect(k.waitingForLast).toBe(true);
+    expect(k.feed(' ', 5000)).toBe(true);
+  });
+
+  it('starts over after a long pause', () => {
+    const k = new KonamiCode();
+    seq.forEach((key, i) => k.feed(key, i * 200));
+    expect(k.feed('b', 20000)).toBe(false);
+    expect(k.waitingForLast).toBe(false);
+  });
 });

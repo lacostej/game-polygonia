@@ -30,7 +30,8 @@
   frame, each with its own mood song (`INTRO_SONGS` in `songs.ts`); Space goes on, Esc or Enter skips.
 - **Title screen:** plays its own song (`title`, starts on the first key press if the browser locked audio).
   The secret ★ button (or L) appears once the cheat code `polygonia` is typed or the Konami code is entered
-  (works with the phone joystick and A/B; the final A does not start the game); it lasts until reload. It opens
+  (works with the phone joystick and A/B; `KonamiCode` skips stray joystick steps such as diagonals and starts over
+  only after a 4 s pause. On touch screens A never starts the game on the title: tap Play or Village); it lasts until reload. It opens
   `LevelSelectScene`: any level or boss, Daltorko or Tokiro (`StageData.finalBoss`), and invincibility
   (registry `invincible`: `Player.hurt` ignores hits, falls put Kenshya back where he last stood). Jerome.
 - **Touch controls** (`src/touch.ts`): a DOM joystick (rule in `src/logic/joystick.ts`) and A B X Y buttons
