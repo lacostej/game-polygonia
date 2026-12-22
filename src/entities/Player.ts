@@ -203,7 +203,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   hurt(fromX: number): void {
-    if (this.invulnerable || this.frozen) return;
+    // Invincibility is a cheat from the secret level select.
+    if (this.invulnerable || this.frozen || this.scene.registry.get('invincible')) return;
     this.hp--;
     this.invulnUntil = this.scene.time.now + PLAYER.invulnMs;
     const away = this.x < fromX ? -1 : 1;

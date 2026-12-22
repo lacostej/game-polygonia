@@ -47,6 +47,8 @@ const SHARD_LIFETIME_MS = 6000;
 export interface StageData {
   /** Kenshya's village, the training ground. */
   training?: boolean;
+  /** From the secret level select: which final boss to fight, whatever the hedgehogs. */
+  finalBoss?: 'daltorko' | 'tokiro';
   world?: number;
   level?: number;
   ability?: AbilityId;
@@ -89,6 +91,9 @@ export class StageScene extends Phaser.Scene {
 
   private worldIndex = 0;
   private training = false;
+  private forcedFinalBoss: 'daltorko' | 'tokiro' | undefined;
+  /** Last place Kenshya stood, to put him back after a fall when invincible. */
+  private lastSafe = { x: 0, y: 0 };
   private water = new Set<string>();
   private fishCaught = 0;
   private fishing: {
@@ -107,6 +112,7 @@ export class StageScene extends Phaser.Scene {
 
   init(data: StageData): void {
     this.training = !!data.training;
+    this.forcedFinalBoss = data.finalBoss;
     this.worldIndex = Phaser.Math.Clamp(data.world ?? 0, 0, WORLDS.length - 1);
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, this.world.levels.length - 1);
     this.startAbility = data.ability ?? 'none';
@@ -275,7 +281,7 @@ export class StageScene extends Phaser.Scene {
       case 'pentragon':
         return new Pentragon(this, cx, bottom - 30);
       case 'final':
-        return finalBoss(this.freed, HEDGEHOGS_IN_GAME) === 'tokiro'
+        return (this.forcedFinalBoss ?? finalBoss(this.freed, HEDGEHOGS_IN_GAME)) === 'tokiro'
           ? new Tokiro(this, cx, bottom + 60)
           : new Daltorko(this, cx, bottom - 20);
       default:
@@ -406,7 +412,12 @@ export class StageScene extends Phaser.Scene {
     for (const s of this.enemyShots.getChildren() as Phaser.Physics.Arcade.Image[]) {
       if (time > (s.getData('dieAt') as number)) s.destroy();
     }
-    if (this.player.y > this.level.rows * TILE + 60 && !this.player.frozen) this.playerDied();
+    if (this.player.onGround) this.lastSafe = { x: this.player.x, y: this.player.y - 4 };
+    if (this.player.y > this.level.rows * TILE + 60 && !this.player.frozen) {
+      // Invincible (secret level select): a fall puts Kenshya back where he last stood.
+      if (this.registry.get('invincible')) this.player.body.reset(this.lastSafe.x, this.lastSafe.y);
+      else this.playerDied();
+    }
   }
 
   // ---------- Fishing (training village) ----------
@@ -762,7 +773,7 @@ export class StageScene extends Phaser.Scene {
     this.hud.hp.forEach((img, i) => img.setTexture(i < this.player.hp ? 'hp' : 'hp-empty'));
     const a = ABILITIES[this.player.abilities.current];
     this.hud.ability.setText(`Ability: ${a.name}`).setColor(`#${a.color.toString(16).padStart(6, '0')}`);
-    const drop = this.player.abilities.hasAbility ? '   |   K / C: drop' : '';
+    const drop = (this.player.abilities.hasAbility ? '   |   K / C: drop' : '') + (this.registry.get('invincible') ? '   |   Invincible' : '');
     this.hud.hint.setText(`J / X: ${a.hint}${drop}`);
     this.hud.hedgehogs.setText(
       this.training ? `Fish caught: ${this.fishCaught}` : `Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}`,
@@ -778,7 +789,9 @@ export class StageScene extends Phaser.Scene {
     this.player.setVelocity(0, -400);
     this.player.body.checkCollision.none = true;
     this.banner('Ouch! Try again', 0xffffff);
-    this.time.delayedCall(1400, () => this.scene.restart({ training: this.training, world: this.worldIndex, level: this.levelIndex }));
+    this.time.delayedCall(1400, () =>
+      this.scene.restart({ training: this.training, world: this.worldIndex, level: this.levelIndex, finalBoss: this.forcedFinalBoss }),
+    );
   }
 
   private stageClear(): void {

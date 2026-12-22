@@ -218,3 +218,9 @@ export function installTouchControls(): void {
     document.addEventListener('webkitfullscreenchange', refresh);
   }
 }
+
+/** Hides the on-screen controls on screens that are only tapped (the level select), and shows them again. */
+export function setTouchControlsVisible(visible: boolean): void {
+  const pad = document.getElementById('touch-pad');
+  if (pad) pad.style.display = visible ? '' : 'none';
+}

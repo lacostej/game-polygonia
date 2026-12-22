@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { music } from './audio/music';
 import { BootScene } from './scenes/BootScene';
 import { IntroScene } from './scenes/IntroScene';
+import { LevelSelectScene } from './scenes/LevelSelectScene';
 import { StageScene } from './scenes/StageScene';
 import { TitleScene } from './scenes/TitleScene';
 import { installTouchControls } from './touch';
@@ -17,7 +18,7 @@ const game = new Phaser.Game({
     default: 'arcade',
     arcade: { gravity: { x: 0, y: 1400 }, debug: false },
   },
-  scene: [BootScene, TitleScene, IntroScene, StageScene],
+  scene: [BootScene, TitleScene, IntroScene, LevelSelectScene, StageScene],
 });
 
 installTouchControls();

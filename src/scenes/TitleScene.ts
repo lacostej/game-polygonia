@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { buildTextures } from '../art';
 import { regularPolygon } from '../logic/polygon';
 import { music } from '../audio/music';
-import { HEDGEHOGS_IN_GAME, WORLDS } from '../levels/index';
+import { HEDGEHOGS_IN_GAME } from '../levels/index';
 import { CheatCode, KonamiCode } from '../logic/cheat';
 import { isTouchScreen } from '../touch';
 import { type Freed, loadFreed, totalFreed } from '../logic/progress';
@@ -37,31 +37,24 @@ export class TitleScene extends Phaser.Scene {
     const body = { fontFamily: 'Arial, sans-serif', fontSize: '17px', color: '#ffffff', align: 'center' };
     const freed = (this.registry.get('freed') as Freed | undefined) ?? loadFreed(globalThis.localStorage);
     this.registry.set('freed', freed);
-    // World select is a secret: typing "polygonia", or the Konami code (also with the phone's joystick and
-    // buttons), turns it on until the page is reloaded. Then a button per world appears, to tap or pick with 1 to 4.
-    const info = this.add
-      .text(width / 2, 440, '', body)
-      .setOrigin(0.5);
-    let worldButtons: Phaser.GameObjects.Text[] = [];
+    // Level select is a secret: typing "polygonia", or the Konami code (also with the phone's joystick and
+    // buttons), shows a secret button until the page is reloaded. It opens the level select scene.
+    const info = this.add.text(width / 2, 440, '', body).setOrigin(0.5);
+    let secret: Phaser.GameObjects.Text | null = null;
     const refresh = () => {
-      if (this.registry.get('worldSelect') && !worldButtons.length) {
-        worldButtons = WORLDS.map((w, i) =>
-          this.add
-            .text(width / 2 + (i % 2 ? 115 : -115), 392 + Math.floor(i / 2) * 34, `${i + 1}: ${w.name}`, {
-              fontFamily: 'Arial, sans-serif', fontSize: '16px', color: '#1d1b33', backgroundColor: '#4fc3f7', padding: { x: 10, y: 4 }, fixedWidth: 200, align: 'center',
-            })
-            .setOrigin(0.5)
-            .setInteractive({ useHandCursor: true })
-            .on('pointerdown', () => start(i)),
-        );
+      if (this.registry.get('worldSelect') && !secret) {
+        secret = this.add
+          .text(16, 16, '★ Secret: level select', {
+            fontFamily: 'Arial, sans-serif', fontSize: '16px', color: '#1d1b33', backgroundColor: '#4fc3f7', padding: { x: 10, y: 6 },
+          })
+          .setInteractive({ useHandCursor: true })
+          .on('pointerdown', () => openLevelSelect());
+        this.tweens.add({ targets: secret, alpha: 0.6, yoyo: true, repeat: -1, duration: 800 });
       }
-      // Once the worlds are unlocked, their buttons take the place of the controls help.
-      const unlocked = !!this.registry.get('worldSelect');
       const help = isTouchScreen()
         ? 'Play with the buttons on the screen'
         : 'Arrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music    Esc: pause / quit';
-      const hogs = `Hedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}`;
-      info.setText(unlocked ? hogs : `${hogs}\n\n${help}`).setY(unlocked ? 470 : 440);
+      info.setText(`Hedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}\n\n${help}${secret && !isTouchScreen() ? '    L: level select' : ''}`);
     };
     refresh();
 
@@ -70,12 +63,21 @@ export class TitleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-M', () => music.toggleMute());
 
     let started = false;
+    const openLevelSelect = () => {
+      if (started) return;
+      started = true;
+      music.unlock();
+      this.scene.start('levelselect');
+    };
+    this.input.keyboard?.on('keydown-L', () => {
+      if (this.registry.get('worldSelect')) openLevelSelect();
+    });
     const start = (world: number) => {
       if (started) return;
       started = true;
       music.unlock();
       // A new game opens with the story; the secret world select goes straight to a world.
-      if (world === 0 && !this.registry.get('worldSelect')) this.scene.start('intro');
+      if (world === 0) this.scene.start('intro');
       else this.scene.start('stage', { world, level: 0 });
     };
     const village = () => {
@@ -111,12 +113,10 @@ export class TitleScene extends Phaser.Scene {
         this.registry.set('worldSelect', true);
         refresh();
         const t = this.add
-          .text(width / 2, 300, 'World select unlocked!', { ...body, fontSize: '28px', color: '#4fc3f7', stroke: '#000000', strokeThickness: 6 })
+          .text(width / 2, 300, 'Secret level select unlocked!', { ...body, fontSize: '28px', color: '#4fc3f7', stroke: '#000000', strokeThickness: 6 })
           .setOrigin(0.5);
         this.tweens.add({ targets: t, alpha: 0, y: 270, delay: 1200, duration: 500, onComplete: () => t.destroy() });
       }
-      const n = Number(e.key);
-      if (this.registry.get('worldSelect') && n >= 1 && n <= WORLDS.length) start(n - 1);
     });
   }
 

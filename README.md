@@ -59,7 +59,7 @@ Every push to `main` builds the game and publishes it with GitHub Pages
 | Fish (at the village lake) | hold Down (or S), press J / X |
 | Pause menu (Esc again to resume, Enter or Q to quit to the title) | Esc |
 | Next panel / skip the opening story | Space / Esc |
-| Pick a world on the title screen (first type the secret word `polygonia` there, or do the Konami code ↑ ↑ ↓ ↓ ← → ← → B A, also with the phone joystick and buttons; off by default) | 1 to 4, or tap a world button |
+| Secret level select: on the title screen type `polygonia` or do the Konami code ↑ ↑ ↓ ↓ ← → ← → B A (also with the phone joystick and buttons); a ★ button appears (or press L). It picks any level or boss, either final boss, and invincibility | L, or tap ★ |
 
 ## Project structure
 
@@ -71,6 +71,7 @@ src/controls.ts         keyboard mapping
 src/touch.ts            on-screen buttons for touch screens (they press the same keys)
 src/scenes/BootScene    "click or press any key" screen, shown only while the browser blocks sound
 src/scenes/TitleScene   title screen with the nonagon planet
+src/scenes/LevelSelectScene  secret level select: any level or boss, both final bosses, invincibility
 src/scenes/IntroScene   the opening story in animated panels (Space: next, Esc: skip)
 src/scenes/StageScene   the stage: tiles, spawns, combat, abilities, HUD, win and lose
 src/entities/Player     Kenshya: movement, floating hands and feet
