@@ -3,11 +3,13 @@ import { isTouchScreen } from '../touch';
 import { music } from '../audio/music';
 import type { SongId } from '../audio/songs';
 import { type Point, regularPolygon } from '../logic/polygon';
+import { HEDGEHOGS_IN_GAME } from '../levels/index';
 
 /**
  * The opening story, told in short animated panels drawn with polygons:
  * the round meteor, Daltorko turning round, Tokiro stolen, the laser failing, Kenshya falling to the core.
  * Space or a click goes to the next panel; Esc or Enter skips to the first level.
+ * The same scene tells the two endings (`StoryData.ending`): Daltorko beaten, or Tokiro saved.
  */
 interface Panel {
   caption: string;
@@ -293,15 +295,192 @@ const PANELS: Panel[] = [
   },
 ];
 
+/** A bright day over the village, for the endings (the intro's village is at night). */
+function dayVillage(g: Phaser.GameObjects.Graphics, t: number): void {
+  g.fillStyle(0x8fd3ff).fillRect(0, 0, W, GROUND);
+  fill(g, regularPolygon(8, 46, 820, 90, t / 3000), 0xffe082);
+  g.fillStyle(0x5fbf4a).fillRect(0, GROUND, W, H - GROUND);
+  for (const x of [60, 200, 760, 880]) {
+    g.fillStyle(0xc98b4f).fillRect(x - 40, GROUND - 70, 80, 70);
+    fill(g, [{ x: x - 50, y: GROUND - 70 }, { x, y: GROUND - 120 }, { x: x + 50, y: GROUND - 70 }], 0xb23a3a);
+    g.fillStyle(0x5d4037).fillRect(x - 10, GROUND - 34, 20, 34);
+  }
+}
+
+/** Hedgehogs hopping for joy at the given x positions. */
+function hoppingHedgehogs(s: IntroScene, xs: number[]): void {
+  xs.forEach((x, i) => s.add.image(x, GROUND - 16, 'hedgehog').setScale(1.3).setFlipX(i % 2 === 1).setName(`hog${i}`));
+}
+function hop(s: IntroScene, count: number, t: number): void {
+  for (let i = 0; i < count; i++) {
+    const h = s.children.getByName(`hog${i}`) as Phaser.GameObjects.Image | null;
+    h?.setY(GROUND - 16 - Math.abs(Math.sin(t / 220 + i)) * 26);
+  }
+}
+
+/** Polygons bursting out, for the moment a spell breaks. */
+function sparkles(g: Phaser.GameObjects.Graphics, x: number, y: number, t: number): void {
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const d = (t / 6) % 160;
+    const c = Phaser.Display.Color.HSVToRGB((i / 12 + t / 2000) % 1, 0.6, 1) as { color: number };
+    fill(g, regularPolygon(3 + (i % 5), 8, x + Math.cos(a) * d, y + Math.sin(a) * d, t / 200), c.color, clamp01(1 - d / 160));
+  }
+}
+
+/** The round spell leaves Daltorko: the meteor's power fades and he is a kind green villager again. */
+const daltorkoHealed: Panel = {
+  caption: "The meteor's round spell left Daltorko. He has corners again, and he is very sorry!",
+  song: 'introMagic',
+  durationMs: 6500,
+  draw: (s, g, t) => {
+    dayVillage(g, t);
+    const k = ease(t, 1500, 4200);
+    if (t > 1500 && t < 4200) sparkles(g, W / 2, GROUND - 70, t - 1500);
+    if (k >= 1 && !s.flags.has('healed')) {
+      s.flags.add('healed');
+      s.cameras.main.flash(400, 255, 255, 255);
+    }
+    daltorko(g, W / 2, 1 - k);
+  },
+};
+
+const ENDING_DALTORKO = (freed: number): Panel[] => [
+  {
+    caption: 'Daltorko is beaten! His laser will never turn the core into a ball.',
+    song: 'introTense',
+    durationMs: 5000,
+    setup: (s) => {
+      s.add.image(W / 2, GROUND - 60, 'daltorko-cloaked').setName('daltorko');
+      s.add.image(240, GROUND - 24, 'kenshya-none').setScale(1.5).setName('kenshya');
+    },
+    draw: (s, g, t) => {
+      village(g);
+      const d = s.children.getByName('daltorko') as Phaser.GameObjects.Image;
+      d.setAngle(Math.sin(t / 60) * (t < 2500 ? 8 : 0)).setY(GROUND - 60 + ease(t, 2500, 3500) * 30).setScale(1 - ease(t, 2500, 3500) * 0.2);
+      if (t > 2500 && !s.flags.has('fall')) {
+        s.flags.add('fall');
+        s.cameras.main.shake(300, 0.012);
+      }
+      (s.children.getByName('kenshya') as Phaser.GameObjects.Image).setY(GROUND - 24 - Math.abs(Math.sin(t / 200)) * 16);
+    },
+  },
+  daltorkoHealed,
+  {
+    caption: 'The hedgehogs are back home. But Tokiro is still an armadillo...',
+    song: 'introSad',
+    durationMs: 6000,
+    setup: (s) => {
+      hoppingHedgehogs(s, [140, 200, 760, 820]);
+      s.add.image(420, GROUND - 24, 'kenshya-none').setScale(1.5);
+      s.add.image(540, GROUND - 26, 'tokiro-armadillo').setName('tokiro');
+    },
+    draw: (s, g, t) => {
+      dayVillage(g, t);
+      hop(s, 4, t);
+      (s.children.getByName('tokiro') as Phaser.GameObjects.Image).setAngle(Math.sin(t / 400) * 4);
+    },
+  },
+  {
+    caption: `Free every hedgehog (${freed} / ${HEDGEHOGS_IN_GAME}) to break the spell on Tokiro!`,
+    song: 'introHero',
+    durationMs: 5500,
+    setup: (s) => {
+      s.add.text(W / 2, 170, 'The End?', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '64px', color: '#ffca28', stroke: '#1d1b33', strokeThickness: 8 }).setOrigin(0.5);
+      s.add.image(W / 2, 300, 'tokiro-armadillo').setScale(2).setName('tokiro');
+    },
+    draw: (s, g, t) => {
+      stars(g);
+      (s.children.getByName('tokiro') as Phaser.GameObjects.Image).setAngle(Math.sin(t / 300) * 6);
+    },
+  },
+];
+
+const ENDING_TOKIRO: Panel[] = [
+  {
+    caption: 'Tokiro the armadillo stops rolling... All the freed hedgehogs call his name!',
+    song: 'introTense',
+    durationMs: 5500,
+    setup: (s) => {
+      s.add.image(W / 2, GROUND - 30, 'tokiro-ball').setScale(1.6).setName('tokiro');
+      hoppingHedgehogs(s, [100, 170, 240, 720, 790, 860]);
+    },
+    draw: (s, g, t) => {
+      village(g);
+      hop(s, 6, t);
+      const k = ease(t, 0, 2500);
+      const tok = s.children.getByName('tokiro') as Phaser.GameObjects.Image;
+      tok.setAngle((1 - k) * t * 0.8).setX(W / 2 + (1 - k) * Math.sin(t / 200) * 60);
+      if (t > 2500) tok.setTexture('tokiro-armadillo').setAngle(Math.sin(t / 50) * 5);
+    },
+  },
+  {
+    caption: 'The spell breaks: Tokiro is a hedgehog again!',
+    song: 'introMagic',
+    durationMs: 5500,
+    setup: (s) => {
+      s.add.image(W / 2, GROUND - 26, 'tokiro-armadillo').setScale(1.6).setName('tokiro');
+      s.add.image(300, GROUND - 24, 'kenshya-none').setScale(1.5).setName('kenshya');
+    },
+    draw: (s, g, t) => {
+      dayVillage(g, t);
+      const tok = s.children.getByName('tokiro') as Phaser.GameObjects.Image;
+      if (t > 800 && t < 3000) sparkles(g, W / 2, GROUND - 30, t - 800);
+      if (t > 2200 && !s.flags.has('saved')) {
+        s.flags.add('saved');
+        s.cameras.main.flash(500, 255, 255, 255);
+        tok.setTexture('hedgehog').setScale(2);
+      }
+      if (t > 2200) {
+        tok.setY(GROUND - 22 - Math.abs(Math.sin(t / 180)) * 30);
+        (s.children.getByName('kenshya') as Phaser.GameObjects.Image).setX(300 + ease(t, 2800, 4200) * 120).setY(GROUND - 24 - Math.abs(Math.sin(t / 200)) * 18);
+      }
+    },
+  },
+  {
+    caption: 'Without hedgehogs, the laser stopped forever, and the round spell left Daltorko too.',
+    song: 'introMagic',
+    durationMs: 6500,
+    draw: daltorkoHealed.draw,
+  },
+  {
+    caption: 'Kenshya and Tokiro are together again. Polygonia keeps all its corners!',
+    song: 'introHero',
+    durationMs: 7000,
+    setup: (s) => {
+      s.add.text(W / 2, 90, 'The End', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '64px', color: '#ffca28', stroke: '#1d1b33', strokeThickness: 8 }).setOrigin(0.5);
+      s.add.text(W / 2, 150, 'Thank you for playing!', { fontFamily: 'Arial, sans-serif', fontSize: '24px', color: '#ffffff' }).setOrigin(0.5);
+      s.add.image(W / 2 - 40, 330, 'kenshya-none').setScale(2.5).setName('kenshya');
+      s.add.image(W / 2 + 60, 350, 'hedgehog').setScale(2).setName('tokiro');
+    },
+    draw: (s, g, t) => {
+      stars(g);
+      sparkles(g, W / 2, 300, t);
+      (s.children.getByName('kenshya') as Phaser.GameObjects.Image).setY(330 - Math.abs(Math.sin(t / 250)) * 30);
+      (s.children.getByName('tokiro') as Phaser.GameObjects.Image).setY(350 - Math.abs(Math.sin(t / 250 + 1)) * 30);
+    },
+  },
+];
+
+/** Which story to tell: the opening, or one of the two endings. */
+export interface StoryData {
+  ending?: 'daltorko' | 'tokiro';
+  /** Hedgehogs freed in the whole game, for the Daltorko ending. */
+  freed?: number;
+}
+
 export class IntroScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics;
   private caption!: Phaser.GameObjects.Text;
   private index = -1;
-  private panelStart = 0;
+  /** Time spent on the current panel, in ms (summed frame by frame: the scene clock can jump when a scene starts). */
+  private elapsed = 0;
   private done = false;
   /** One-shot effects already played in the current panel (shake, flash). */
   readonly flags = new Set<string>();
   private panelObjects: Phaser.GameObjects.GameObject[] = [];
+  private panels: Panel[] = PANELS;
+  private ending = false;
 
   constructor() {
     super('intro');
@@ -309,6 +488,12 @@ export class IntroScene extends Phaser.Scene {
 
   get panel(): number {
     return this.index;
+  }
+
+  init(data: StoryData): void {
+    this.ending = !!data?.ending;
+    this.panels = data?.ending === 'tokiro' ? ENDING_TOKIRO : data?.ending === 'daltorko' ? ENDING_DALTORKO(data.freed ?? 0) : PANELS;
+    this.panelObjects = [];
   }
 
   create(): void {
@@ -351,15 +536,15 @@ export class IntroScene extends Phaser.Scene {
   private next(): void {
     if (this.done) return;
     this.index++;
-    if (this.index >= PANELS.length) {
+    if (this.index >= this.panels.length) {
       this.finish();
       return;
     }
     for (const o of this.panelObjects) o.destroy();
     this.flags.clear();
     const before = new Set(this.children.list);
-    this.panelStart = this.time.now;
-    const p = PANELS[this.index];
+    this.elapsed = 0;
+    const p = this.panels[this.index];
     music.play(p.song);
     p.setup?.(this);
     this.panelObjects = this.children.list.filter((o) => !before.has(o));
@@ -372,14 +557,18 @@ export class IntroScene extends Phaser.Scene {
     if (this.done) return;
     this.done = true;
     this.cameras.main.fadeOut(400);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('stage', { world: 0, level: 0 }));
+    // After the opening comes the first level; after an ending, the title.
+    this.cameras.main.once('camerafadeoutcomplete', () =>
+      this.ending ? this.scene.start('title') : this.scene.start('stage', { world: 0, level: 0 }),
+    );
   }
 
-  update(time: number): void {
-    if (this.done || this.index < 0 || this.index >= PANELS.length) return;
-    const t = time - this.panelStart;
+  update(_time: number, delta: number): void {
+    if (this.done || this.index < 0 || this.index >= this.panels.length) return;
+    this.elapsed += Math.min(delta, 100);
+    const t = this.elapsed;
     this.g.clear();
-    PANELS[this.index].draw(this, this.g, t);
-    if (t > PANELS[this.index].durationMs) this.next();
+    this.panels[this.index].draw(this, this.g, t);
+    if (t > this.panels[this.index].durationMs) this.next();
   }
 }

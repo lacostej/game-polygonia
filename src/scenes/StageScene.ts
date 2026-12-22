@@ -401,7 +401,7 @@ export class StageScene extends Phaser.Scene {
         const next = this.levelIndex + 1;
         if (next < this.world.levels.length) this.scene.restart({ world: this.worldIndex, level: next, ability });
         else if (this.worldIndex + 1 < WORLDS.length) this.scene.restart({ world: this.worldIndex + 1, level: 0, ability });
-        else this.scene.start('title');
+        else this.scene.start('intro', { ending: this.savedTokiro ? 'tokiro' : 'daltorko', freed: totalFreed(this.registry.get('freed') ?? this.freed) });
       }
       return;
     }
@@ -839,7 +839,7 @@ export class StageScene extends Phaser.Scene {
       story = this.savedTokiro
         ? 'You freed every hedgehog and broke the spell on Tokiro.\nPolygonia is safe!'
         : `Daltorko is beaten, but Tokiro is still an armadillo...\nFree every hedgehog (${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}) to save him.`;
-      next = `${press} to go back to the title`;
+      next = `${press} for the ending`;
     }
     this.time.delayedCall(400, () => this.input.once('pointerdown', () => (this.tappedToGoOn = true)));
     this.add.text(width / 2, height / 2 - 70, title, style).setOrigin(0.5).setScrollFactor(0).setDepth(121);
