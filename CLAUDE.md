@@ -38,6 +38,8 @@
   in), so scenes need no touch-specific code. Shown on touch screens or with `?touch=1`. Full screen uses the
   Fullscreen API; iPhone Safari has none for pages, so the button explains Add to Home Screen instead
   (`public/manifest.webmanifest`, apple-mobile-web-app meta tags).
+  Every screen that waits for a key also takes a tap (pause menu buttons, intro Skip, level clear), and its
+  text names the on-screen buttons on touch screens (`isTouchScreen`) instead of keyboard keys.
 - **Training village** (`src/levels/village.ts`, `StageScene` with `{ training: true }`): creatures respawn
   after 4 s, `~` water tiles are not solid and allow fishing (Down + attack near the shore), `S` Sanoit
   villagers are decoration. The door returns to the title.

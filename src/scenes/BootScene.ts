@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { isTouchScreen } from '../touch';
 import { music } from '../audio/music';
 
 /**
@@ -22,7 +23,7 @@ export class BootScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     const press = this.add
-      .text(width / 2, height / 2 + 60, 'Click or press any key', { fontFamily: 'Arial, sans-serif', fontSize: '24px', color: '#ffffff' })
+      .text(width / 2, height / 2 + 60, isTouchScreen() ? 'Tap to start' : 'Click or press any key', { fontFamily: 'Arial, sans-serif', fontSize: '24px', color: '#ffffff' })
       .setOrigin(0.5);
     this.tweens.add({ targets: press, alpha: 0.2, yoyo: true, repeat: -1, duration: 600 });
     let gone = false;

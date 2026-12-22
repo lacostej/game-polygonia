@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { isTouchScreen } from '../touch';
 import { drawBackground } from '../art';
 import { music } from '../audio/music';
 import { Controls } from '../controls';
@@ -91,6 +92,8 @@ export class StageScene extends Phaser.Scene {
 
   private worldIndex = 0;
   private training = false;
+  /** Set by a tap on the level clear screen (phones have no Space key). */
+  private tappedToGoOn = false;
   private forcedFinalBoss: 'daltorko' | 'tokiro' | undefined;
   /** Last place Kenshya stood, to put him back after a fall when invincible. */
   private lastSafe = { x: 0, y: 0 };
@@ -359,15 +362,24 @@ export class StageScene extends Phaser.Scene {
     this.pauseMenu = this.add
       .container(0, 0, [
         this.add.rectangle(0, 0, width, height, 0x1d1b33, 0.75).setOrigin(0),
-        this.add.text(width / 2, height / 2 - 60, 'Paused', { fontFamily: font, fontSize: '48px', color: '#ffca28' }).setOrigin(0.5),
-        this.add
-          .text(width / 2, height / 2 + 30, 'Esc: back to the game\n\nEnter or Q: quit to the title', {
-            fontFamily: 'Arial, sans-serif', fontSize: '24px', color: '#ffffff', align: 'center',
-          })
-          .setOrigin(0.5),
+        this.add.text(width / 2, height / 2 - 90, 'Paused', { fontFamily: font, fontSize: '48px', color: '#ffca28' }).setOrigin(0.5),
+        // Tappable buttons, so the menu also works on a phone (no Q or Enter key there).
+        this.menuButton(width / 2, height / 2, isTouchScreen() ? 'Resume' : 'Resume  (Esc)', () => this.togglePause()),
+        this.menuButton(width / 2, height / 2 + 70, isTouchScreen() ? 'Quit to the title' : 'Quit to the title  (Q)', () => this.quitFromPause()),
       ])
       .setScrollFactor(0)
       .setDepth(130);
+  }
+
+  private menuButton(x: number, y: number, label: string, onTap: () => void): Phaser.GameObjects.Text {
+    return this.add
+      .text(x, y, label, {
+        fontFamily: 'Arial, sans-serif', fontSize: '24px', color: '#1d1b33', backgroundColor: '#ffca28',
+        padding: { x: 16, y: 10 }, fixedWidth: 300, align: 'center',
+      })
+      .setOrigin(0.5)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', onTap);
   }
 
   private quitFromPause(): void {
@@ -379,7 +391,8 @@ export class StageScene extends Phaser.Scene {
   update(time: number): void {
     if (this.pauseMenu) return;
     if (this.finished) {
-      if (this.controls.jumpPressed()) {
+      if (this.controls.jumpPressed() || this.tappedToGoOn) {
+        this.tappedToGoOn = false;
         const ability = this.player.abilities.current;
         const next = this.levelIndex + 1;
         if (next < this.world.levels.length) this.scene.restart({ world: this.worldIndex, level: next, ability });
@@ -773,8 +786,8 @@ export class StageScene extends Phaser.Scene {
     this.hud.hp.forEach((img, i) => img.setTexture(i < this.player.hp ? 'hp' : 'hp-empty'));
     const a = ABILITIES[this.player.abilities.current];
     this.hud.ability.setText(`Ability: ${a.name}`).setColor(`#${a.color.toString(16).padStart(6, '0')}`);
-    const drop = (this.player.abilities.hasAbility ? '   |   K / C: drop' : '') + (this.registry.get('invincible') ? '   |   Invincible' : '');
-    this.hud.hint.setText(`J / X: ${a.hint}${drop}`);
+    const drop = (this.player.abilities.hasAbility ? `   |   ${isTouchScreen() ? 'Y' : 'K / C'}: drop` : '') + (this.registry.get('invincible') ? '   |   Invincible' : '');
+    this.hud.hint.setText(`${isTouchScreen() ? 'B' : 'J / X'}: ${a.hint}${drop}`);
     this.hud.hedgehogs.setText(
       this.training ? `Fish caught: ${this.fishCaught}` : `Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}`,
     );
@@ -815,14 +828,16 @@ export class StageScene extends Phaser.Scene {
     const lastWorld = this.worldIndex === WORLDS.length - 1;
     let title = lastLevel ? `World ${this.worldIndex + 1} clear!` : 'Level clear!';
     let story = `Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}`;
-    let next = lastLevel ? 'Press Space for the next world' : 'Press Space for the next level';
+    const press = isTouchScreen() ? 'Tap or press A' : 'Press Space';
+    let next = lastLevel ? `${press} for the next world` : `${press} for the next level`;
     if (lastLevel && lastWorld) {
       title = this.savedTokiro ? 'Tokiro is saved!' : 'Daltorko is beaten!';
       story = this.savedTokiro
         ? 'You freed every hedgehog and broke the spell on Tokiro.\nPolygonia is safe!'
         : `Daltorko is beaten, but Tokiro is still an armadillo...\nFree every hedgehog (${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}) to save him.`;
-      next = 'Press Space to go back to the title';
+      next = `${press} to go back to the title`;
     }
+    this.time.delayedCall(400, () => this.input.once('pointerdown', () => (this.tappedToGoOn = true)));
     this.add.text(width / 2, height / 2 - 70, title, style).setOrigin(0.5).setScrollFactor(0).setDepth(121);
     this.add
       .text(

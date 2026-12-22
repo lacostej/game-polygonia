@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
 import { WORLDS } from '../levels/index';
-import { setTouchControlsVisible } from '../touch';
+import { isTouchScreen, setTouchControlsVisible } from '../touch';
 import type { StageData } from './StageScene';
 
 /**
@@ -88,7 +88,7 @@ export class LevelSelectScene extends Phaser.Scene {
     kb?.on('keydown-ENTER', choose);
     kb?.on('keydown-ESC', () => this.scene.start('title'));
     this.add
-      .text(width / 2, 510, 'Tap a choice, or use the arrows and Space. Esc: back', { fontFamily: 'Arial, sans-serif', fontSize: '15px', color: '#cfd8dc' })
+      .text(width / 2, 510, isTouchScreen() ? 'Tap a choice' : 'Click a choice, or use the arrows and Space. Esc: back', { fontFamily: 'Arial, sans-serif', fontSize: '15px', color: '#cfd8dc' })
       .setOrigin(0.5);
   }
 

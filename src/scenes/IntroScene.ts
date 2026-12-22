@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { isTouchScreen } from '../touch';
 import { music } from '../audio/music';
 import type { SongId } from '../audio/songs';
 import { type Point, regularPolygon } from '../logic/polygon';
@@ -321,12 +322,27 @@ export class IntroScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(10);
+    const touch = isTouchScreen();
     this.add
-      .text(W - 12, 10, 'Space: next    Esc: skip', { fontFamily: 'Arial, sans-serif', fontSize: '14px', color: '#cfd8dc' })
-      .setOrigin(1, 0)
+      .text(W / 2, 10, touch ? 'Tap or A: next' : 'Space: next    Esc: skip', { fontFamily: 'Arial, sans-serif', fontSize: '14px', color: '#cfd8dc' })
+      .setOrigin(0.5, 0)
       .setDepth(10);
+    // A Skip button that can be tapped (phones have no Esc key).
+    const skip = this.add
+      .text(W - 12, 10, touch ? 'Skip ▶▶' : 'Skip ▶▶  (Esc)', {
+        fontFamily: 'Arial, sans-serif', fontSize: '18px', color: '#1d1b33', backgroundColor: '#cfd8dc', padding: { x: 10, y: 6 },
+      })
+      .setOrigin(1, 0)
+      .setDepth(10)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', (_p: unknown, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+        e.stopPropagation();
+        this.finish();
+      });
     this.input.keyboard?.on('keydown-SPACE', () => this.next());
-    this.input.on('pointerdown', () => this.next());
+    this.input.on('pointerdown', (_p: unknown, over: Phaser.GameObjects.GameObject[]) => {
+      if (!over.includes(skip)) this.next();
+    });
     this.input.keyboard?.once('keydown-ESC', () => this.finish());
     this.input.keyboard?.once('keydown-ENTER', () => this.finish());
     this.next();
