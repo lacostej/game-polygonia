@@ -30,8 +30,8 @@
   frame, each with its own mood song (`INTRO_SONGS` in `songs.ts`); Space goes on, Esc or Enter skips.
 - **Title screen:** plays its own song (`title`, starts on the first key press if the browser locked audio).
   World select (keys 1 to 4) is off until the cheat code `polygonia` is typed (Jerome); it lasts until reload.
-- **Touch controls** (`src/touch.ts`): a DOM joystick (rule in `src/logic/joystick.ts`) and A/B buttons in
-  an A B X Y diamond (X and Y left free for later, Jerome) that dispatch real keyboard events (keyCode patched
+- **Touch controls** (`src/touch.ts`): a DOM joystick (rule in `src/logic/joystick.ts`) and A B X Y buttons
+  (A jump, B attack, Y drop, X unused for now; Jerome) that dispatch real keyboard events (keyCode patched
   in), so scenes need no touch-specific code. Shown on touch screens or with `?touch=1`. Full screen uses the
   Fullscreen API; iPhone Safari has none for pages, so the button explains Add to Home Screen instead
   (`public/manifest.webmanifest`, apple-mobile-web-app meta tags).

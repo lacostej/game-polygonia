@@ -1,7 +1,6 @@
 /**
- * On-screen controls for phones and tablets: a round joystick on the left, A (jump) and B (attack) on the right
- * in a classic A B X Y diamond (X and Y are left free for later), and small buttons at the top for full screen,
- * pause and dropping the ability. Each control presses a real game key (it sends the same keyboard events),
+ * On-screen controls for phones and tablets: a round joystick on the left, and on the right an A B X Y diamond:
+ * A jumps, B attacks, Y drops the ability, X is free for later. Small buttons at the top: pause and full screen. Each control presses a real game key (it sends the same keyboard events),
  * so every scene, the pause menu and the intro work without touch-specific code.
  * Shown on touch screens, or with ?touch=1 in the address for testing.
  */
@@ -86,11 +85,11 @@ function keyButton(parent: HTMLElement, k: KeyDef, style: Partial<CSSStyleDeclar
 }
 
 function joystick(parent: HTMLElement): void {
-  const size = 140;
-  const radius = 50;
-  const base = el(parent, { left: '24px', bottom: '24px', width: `${size}px`, height: `${size}px`, borderRadius: '50%', background: BASE, border: '2px solid rgba(255,255,255,0.4)' });
+  const size = 110;
+  const radius = 38;
+  const base = el(parent, { left: '20px', bottom: '20px', width: `${size}px`, height: `${size}px`, borderRadius: '50%', background: BASE, border: '2px solid rgba(255,255,255,0.4)' });
   base.id = 'joystick';
-  const knob = el(base, { width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(255,255,255,0.55)', pointerEvents: 'none', position: 'absolute', left: `${size / 2 - 30}px`, top: `${size / 2 - 30}px` });
+  const knob = el(base, { width: '46px', height: '46px', borderRadius: '50%', background: 'rgba(255,255,255,0.55)', pointerEvents: 'none', position: 'absolute', left: `${size / 2 - 23}px`, top: `${size / 2 - 23}px` });
   const held = { left: false, right: false, up: false, down: false };
   const apply = (next: typeof held) => {
     for (const dir of ['left', 'right', 'up', 'down'] as const) {
@@ -187,23 +186,27 @@ export function installTouchControls(): void {
 
   joystick(pad);
 
-  // A B X Y diamond around one centre: A at the bottom, B on the right; X (left) and Y (top) stay free for later.
-  const round = (size: number): Partial<CSSStyleDeclaration> => ({ width: `${size}px`, height: `${size}px`, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.4)', flexDirection: 'column', font: 'bold 22px Arial, sans-serif' });
-  const cx = 100; // distance of the diamond centre from the right edge
-  const cy = 100; // and from the bottom edge
-  const gap = 62;
-  const size = 70;
-  const a = keyButton(pad, KEYS.jump, { ...round(size), right: `${cx - size / 2}px`, bottom: `${cy - gap - size / 2}px` }, 'A');
-  a.insertAdjacentHTML('beforeend', '<span style="font-size:11px;font-weight:normal">Jump</span>');
-  const b = keyButton(pad, KEYS.attack, { ...round(size), right: `${cx - gap - size / 2}px`, bottom: `${cy - size / 2}px` }, 'B');
-  b.insertAdjacentHTML('beforeend', '<span style="font-size:11px;font-weight:normal">Attack</span>');
+  // A B X Y diamond, like a game controller: A (bottom) jumps, B (right) attacks, Y (top) drops the ability.
+  // X (left) does nothing yet.
+  const round = (size: number): Partial<CSSStyleDeclaration> => ({ width: `${size}px`, height: `${size}px`, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.4)', flexDirection: 'column', font: 'bold 20px Arial, sans-serif' });
+  const cx = 96; // distance of the diamond centre from the right edge
+  const cy = 96; // and from the bottom edge
+  const gap = 56;
+  const size = 62;
+  // dx: towards the right edge, dy: towards the bottom edge.
+  const at = (dx: number, dy: number): Partial<CSSStyleDeclaration> => ({ ...round(size), right: `${cx - dx - size / 2}px`, bottom: `${cy - dy - size / 2}px` });
+  const label = (b: HTMLElement, text: string) => b.insertAdjacentHTML('beforeend', `<span style="font-size:10px;font-weight:normal">${text}</span>`);
+  label(keyButton(pad, KEYS.jump, at(0, gap), 'A'), 'Jump');
+  label(keyButton(pad, KEYS.attack, at(gap, 0), 'B'), 'Attack');
+  label(keyButton(pad, KEYS.drop, at(0, -gap), 'Y'), 'Drop');
+  const x = el(pad, { ...at(-gap, 0), background: 'rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.45)' }, 'X');
+  x.dataset.key = 'none';
 
-  // Small buttons at the top centre, clear of the health and hedgehog counters: drop the ability, pause, full screen.
+  // Small buttons at the top centre, clear of the health and hedgehog counters: pause and full screen.
   const small: Partial<CSSStyleDeclaration> = { width: '46px', height: '46px', top: '8px', borderRadius: '10px', font: 'bold 14px Arial, sans-serif' };
-  keyButton(pad, KEYS.drop, { ...small, left: 'calc(50% - 77px)' }, 'Drop');
-  keyButton(pad, KEYS.pause, { ...small, left: 'calc(50% - 23px)' }, '❚❚');
+  keyButton(pad, KEYS.pause, { ...small, left: 'calc(50% - 50px)' }, '❚❚');
   if (!isStandalone()) {
-    const fs = el(pad, { ...small, left: 'calc(50% + 31px)', background: BASE, font: 'bold 22px Arial, sans-serif' }, '⛶');
+    const fs = el(pad, { ...small, left: 'calc(50% + 4px)', background: BASE, font: 'bold 22px Arial, sans-serif' }, '⛶');
     fs.id = 'fullscreen-button';
     fs.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
