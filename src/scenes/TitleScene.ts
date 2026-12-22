@@ -3,7 +3,7 @@ import { buildTextures } from '../art';
 import { regularPolygon } from '../logic/polygon';
 import { music } from '../audio/music';
 import { HEDGEHOGS_IN_GAME, WORLDS } from '../levels/index';
-import { CheatCode } from '../logic/cheat';
+import { CheatCode, KonamiCode } from '../logic/cheat';
 import { isTouchScreen } from '../touch';
 import { type Freed, loadFreed, totalFreed } from '../logic/progress';
 
@@ -37,16 +37,31 @@ export class TitleScene extends Phaser.Scene {
     const body = { fontFamily: 'Arial, sans-serif', fontSize: '17px', color: '#ffffff', align: 'center' };
     const freed = (this.registry.get('freed') as Freed | undefined) ?? loadFreed(globalThis.localStorage);
     this.registry.set('freed', freed);
-    // World select is a secret: typing "polygonia" here turns it on until the page is reloaded.
-    const worldsLine = () =>
-      this.registry.get('worldSelect') ? `${WORLDS.map((w, i) => `${i + 1}: ${w.name}`).join('     ')}\n` : '';
+    // World select is a secret: typing "polygonia", or the Konami code (also with the phone's joystick and
+    // buttons), turns it on until the page is reloaded. Then a button per world appears, to tap or pick with 1 to 4.
     const info = this.add
-      .text(width / 2, 432, '', body)
+      .text(width / 2, 440, '', body)
       .setOrigin(0.5);
+    let worldButtons: Phaser.GameObjects.Text[] = [];
     const refresh = () => {
-      info.setText(
-        `${worldsLine()}Hedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}\n\n${isTouchScreen() ? 'Play with the buttons on the screen' : 'Arrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music    Esc: pause / quit'}${this.registry.get('worldSelect') ? '    1 to 4: pick a world' : ''}`,
-      );
+      if (this.registry.get('worldSelect') && !worldButtons.length) {
+        worldButtons = WORLDS.map((w, i) =>
+          this.add
+            .text(width / 2 + (i % 2 ? 115 : -115), 392 + Math.floor(i / 2) * 34, `${i + 1}: ${w.name}`, {
+              fontFamily: 'Arial, sans-serif', fontSize: '16px', color: '#1d1b33', backgroundColor: '#4fc3f7', padding: { x: 10, y: 4 }, fixedWidth: 200, align: 'center',
+            })
+            .setOrigin(0.5)
+            .setInteractive({ useHandCursor: true })
+            .on('pointerdown', () => start(i)),
+        );
+      }
+      // Once the worlds are unlocked, their buttons take the place of the controls help.
+      const unlocked = !!this.registry.get('worldSelect');
+      const help = isTouchScreen()
+        ? 'Play with the buttons on the screen'
+        : 'Arrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music    Esc: pause / quit';
+      const hogs = `Hedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}`;
+      info.setText(unlocked ? hogs : `${hogs}\n\n${help}`).setY(unlocked ? 470 : 440);
     };
     refresh();
 
@@ -85,11 +100,14 @@ export class TitleScene extends Phaser.Scene {
     button(width / 2 + 140, 'Village  (V)', village);
     this.input.keyboard?.once('keydown-V', village);
     const cheat = new CheatCode('polygonia');
-    this.input.keyboard?.once('keydown-SPACE', () => start(0));
-    this.input.keyboard?.once('keydown-ENTER', () => start(0));
+    const konami = new KonamiCode();
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
       music.unlock();
-      if (cheat.feed(e.key) && !this.registry.get('worldSelect')) {
+      // Space (the phone's A) is also the last step of the Konami code: then it unlocks instead of starting.
+      const lastKonamiStep = konami.waitingForLast;
+      const konamiDone = konami.feed(e.key);
+      if (!konamiDone && !lastKonamiStep && (e.key === ' ' || e.key === 'Enter')) start(0);
+      if ((cheat.feed(e.key) || konamiDone) && !this.registry.get('worldSelect')) {
         this.registry.set('worldSelect', true);
         refresh();
         const t = this.add

@@ -59,7 +59,7 @@ Every push to `main` builds the game and publishes it with GitHub Pages
 | Fish (at the village lake) | hold Down (or S), press J / X |
 | Pause menu (Esc again to resume, Enter or Q to quit to the title) | Esc |
 | Next panel / skip the opening story | Space / Esc |
-| Pick a world on the title screen (first type the secret word `polygonia` there; off by default) | 1 to 4 |
+| Pick a world on the title screen (first type the secret word `polygonia` there, or do the Konami code ↑ ↑ ↓ ↓ ← → ← → B A, also with the phone joystick and buttons; off by default) | 1 to 4, or tap a world button |
 
 ## Project structure
 

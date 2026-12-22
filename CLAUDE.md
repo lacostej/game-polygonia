@@ -29,7 +29,9 @@
   title music starts at once. A new game (Space on the title) plays `IntroScene`: story panels drawn per
   frame, each with its own mood song (`INTRO_SONGS` in `songs.ts`); Space goes on, Esc or Enter skips.
 - **Title screen:** plays its own song (`title`, starts on the first key press if the browser locked audio).
-  World select (keys 1 to 4) is off until the cheat code `polygonia` is typed (Jerome); it lasts until reload.
+  World select (keys 1 to 4, or tappable world buttons) is off until the cheat code `polygonia` is typed or
+  the Konami code is entered (works with the phone joystick and A/B; the final A does not start the game). It
+  lasts until reload (Jerome).
 - **Touch controls** (`src/touch.ts`): a DOM joystick (rule in `src/logic/joystick.ts`) and A B X Y buttons
   (A jump, B attack, Y drop, X unused for now; Jerome) that dispatch real keyboard events (keyCode patched
   in), so scenes need no touch-specific code. Shown on touch screens or with `?touch=1`. Full screen uses the

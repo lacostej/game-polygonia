@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { regularPolygon, starPolygon } from '../src/logic/polygon';
 import { AbilityState } from '../src/logic/abilities';
 import { joinSegments, LevelError, parseLevel } from '../src/logic/level';
-import { CheatCode } from '../src/logic/cheat';
+import { CheatCode, KonamiCode } from '../src/logic/cheat';
 import { joystickKeys } from '../src/logic/joystick';
 import { BOSS_ORDER, BOSS_TUNING, pick } from '../src/logic/bosses';
 import { VILLAGE } from '../src/levels/village';
@@ -275,5 +275,25 @@ describe('joystick', () => {
   it('presses up or down on a clear push', () => {
     expect(joystickKeys(0, -45, 50).up).toBe(true);
     expect(joystickKeys(0, 40, 50).down).toBe(true);
+  });
+});
+
+describe('KonamiCode', () => {
+  const seq = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight'];
+
+  it('fires on up up down down left right left right B A, with letters or the phone buttons', () => {
+    for (const [b, a] of [['b', 'a'], ['j', ' '], ['B', 'A']]) {
+      const k = new KonamiCode();
+      expect([...seq, b].map((key) => k.feed(key)).some(Boolean)).toBe(false);
+      expect(k.waitingForLast).toBe(true);
+      expect(k.feed(a)).toBe(true);
+    }
+  });
+
+  it('ignores other keys and needs the right order', () => {
+    const k = new KonamiCode();
+    expect(k.feed('Shift')).toBe(false);
+    expect(['ArrowUp', 'ArrowDown', ...seq.slice(2), 'b', 'a'].some((key) => k.feed(key))).toBe(false);
+    expect(new KonamiCode().waitingForLast).toBe(false);
   });
 });
