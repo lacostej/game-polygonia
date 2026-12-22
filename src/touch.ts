@@ -184,7 +184,12 @@ export function installTouchControls(): void {
   Object.assign(pad.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '10', userSelect: 'none' });
   document.body.appendChild(pad);
 
-  joystick(pad);
+  // The joystick and A B X Y sit in their own layer, so menus can hide them and keep pause and full screen.
+  const buttons = document.createElement('div');
+  buttons.id = 'game-buttons';
+  Object.assign(buttons.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
+  pad.appendChild(buttons);
+  joystick(buttons);
 
   // A B X Y diamond, like a game controller: A (bottom) jumps, B (right) attacks, Y (top) drops the ability.
   // X (left) does nothing yet.
@@ -196,10 +201,10 @@ export function installTouchControls(): void {
   // dx: towards the right edge, dy: towards the bottom edge.
   const at = (dx: number, dy: number): Partial<CSSStyleDeclaration> => ({ ...round(size), right: `${cx - dx - size / 2}px`, bottom: `${cy - dy - size / 2}px` });
   const label = (b: HTMLElement, text: string) => b.insertAdjacentHTML('beforeend', `<span style="font-size:10px;font-weight:normal">${text}</span>`);
-  label(keyButton(pad, KEYS.jump, at(0, gap), 'A'), 'Jump');
-  label(keyButton(pad, KEYS.attack, at(gap, 0), 'B'), 'Attack');
-  label(keyButton(pad, KEYS.drop, at(0, -gap), 'Y'), 'Drop');
-  const x = el(pad, { ...at(-gap, 0), background: 'rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.45)' }, 'X');
+  label(keyButton(buttons, KEYS.jump, at(0, gap), 'A'), 'Jump');
+  label(keyButton(buttons, KEYS.attack, at(gap, 0), 'B'), 'Attack');
+  label(keyButton(buttons, KEYS.drop, at(0, -gap), 'Y'), 'Drop');
+  const x = el(buttons, { ...at(-gap, 0), background: 'rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.45)' }, 'X');
   x.dataset.key = 'none';
 
   // Small buttons at the top centre, clear of the health and hedgehog counters: pause and full screen.
@@ -223,4 +228,10 @@ export function installTouchControls(): void {
 export function setTouchControlsVisible(visible: boolean): void {
   const pad = document.getElementById('touch-pad');
   if (pad) pad.style.display = visible ? '' : 'none';
+}
+
+/** Hides the joystick and A B X Y (a held one is let go), keeping pause and full screen: used by the pause menu. */
+export function setGameButtonsVisible(visible: boolean): void {
+  const buttons = document.getElementById('game-buttons');
+  if (buttons) buttons.style.display = visible ? '' : 'none';
 }

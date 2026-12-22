@@ -13,6 +13,9 @@ const game = new Phaser.Game({
   width: 960,
   height: 540,
   backgroundColor: '#1d1b33',
+  // Several fingers at once: a thumb can stay on the joystick while another finger taps a menu button.
+  // (With the default single pointer, that tap was lost while the joystick was held.)
+  input: { activePointers: 4 },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: {
     default: 'arcade',

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { isTouchScreen } from '../touch';
+import { isTouchScreen, setGameButtonsVisible } from '../touch';
 import { drawBackground } from '../art';
 import { music } from '../audio/music';
 import { Controls } from '../controls';
@@ -349,6 +349,7 @@ export class StageScene extends Phaser.Scene {
     if (this.pauseMenu) {
       this.pauseMenu.destroy();
       this.pauseMenu = null;
+      setGameButtonsVisible(true);
       this.physics.resume();
       this.tweens.resumeAll();
       this.time.paused = false;
@@ -357,6 +358,8 @@ export class StageScene extends Phaser.Scene {
     this.physics.pause();
     this.tweens.pauseAll();
     this.time.paused = true;
+    // The joystick and A B X Y do nothing in the menu; hiding them leaves only its buttons to tap.
+    setGameButtonsVisible(false);
     const { width, height } = this.scale;
     const font = 'Arial Black, Arial, sans-serif';
     this.pauseMenu = this.add
@@ -385,6 +388,7 @@ export class StageScene extends Phaser.Scene {
   private quitFromPause(): void {
     if (!this.pauseMenu) return;
     this.time.paused = false;
+    setGameButtonsVisible(true);
     this.scene.start('title');
   }
 
