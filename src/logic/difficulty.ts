@@ -42,3 +42,8 @@ export function interleave<T>(base: T[], extras: T[]): T[] {
   });
   return out;
 }
+
+/** No monster starts within this many columns of Kenshya's start (Jerome: no hits right at the start). */
+export const SAFE_START_COLS = 10;
+/** For this long after a level starts, monsters wait before they move or shoot. */
+export const START_CALM_MS = 2000;

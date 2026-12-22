@@ -41,13 +41,32 @@ export const CHALLENGES: Record<number, string[][]> = {
 };
 
 /**
+ * Tunnels: a low ceiling that reaches the top of the map, so Kenshya cannot fly over the monsters
+ * and must get through on the ground (Jerome: levels were too easy to skip by flying).
+ */
+const roof = (to: number, rows: Partial<Record<number, string>>) => {
+  const r: Partial<Record<number, string>> = {};
+  for (let i = 0; i <= to; i++) r[i] = '....' + '#'.repeat(22) + '....';
+  return seg({ ...r, ...rows });
+};
+export const TUNNELS: Record<number, string[][]> = {
+  2: [roof(9, { 13: '.........w.....^.....g........' })],
+  3: [roof(9, { 13: '.....G....e....^^....R....y...' })],
+  4: [roof(10, { 13: '....R..^^..G..e..^^..R..G.....' })],
+};
+
+/** Every third extra segment from tier 2 on is a tunnel. */
+const isTunnel = (tier: number, k: number) => tier >= 2 && k % 3 === 1;
+
+/**
  * Joins a level's hand-made segments with the challenge segments it needs to reach its length
  * (world and level count from 0; `boss` levels keep their arena last).
  */
 export function grow(world: number, level: number, base: string[][], boss = false): string[] {
   const extra = Math.max(0, targetSegments(world, level, boss) - base.length);
   const extras = Array.from({ length: extra }, (_, k) => {
-    const pool = CHALLENGES[challengeTier(world, level, k)];
+    const tier = challengeTier(world, level, k);
+    const pool = isTunnel(tier, k) ? TUNNELS[tier] : CHALLENGES[tier];
     return pool[(k + level * 2 + world) % pool.length];
   });
   return joinSegments(interleave(base, extras));

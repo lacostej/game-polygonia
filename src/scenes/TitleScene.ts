@@ -53,7 +53,7 @@ export class TitleScene extends Phaser.Scene {
       }
       const help = isTouchScreen()
         ? 'Tap Play to start. In the game, use the buttons on the screen'
-        : 'Arrows or A/D: move    Space/W: jump (again in the air to float)\nJ or X: attack / use ability    K or C: drop ability    M: music    Esc: pause / quit';
+        : 'Arrows or A/D: move    Space/W: jump (twice more in the air)\nJ or X: attack / use ability    K or C: drop ability    M: music    Esc: pause / quit';
       info.setText(`Hedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}\n\n${help}${secret && !isTouchScreen() ? '    L: level select' : ''}`);
     };
     refresh();
@@ -99,9 +99,17 @@ export class TitleScene extends Phaser.Scene {
       this.tweens.add({ targets: b, scale: 1.06, yoyo: true, repeat: -1, duration: 700 });
     };
     const touch = isTouchScreen();
-    button(width / 2 - 140, touch ? 'Play' : 'Play  (Space)', () => start(0));
-    button(width / 2 + 140, touch ? 'Village' : 'Village  (V)', village);
+    const credits = () => {
+      if (started) return;
+      started = true;
+      music.unlock();
+      this.scene.start('credits');
+    };
+    button(width / 2 - 240, touch ? 'Play' : 'Play  (Space)', () => start(0));
+    button(width / 2, touch ? 'Village' : 'Village  (V)', village);
+    button(width / 2 + 240, touch ? 'Credits' : 'Credits  (C)', credits);
     this.input.keyboard?.once('keydown-V', village);
+    this.input.keyboard?.once('keydown-C', credits);
     const cheat = new CheatCode('polygonia');
     const konami = new KonamiCode();
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {

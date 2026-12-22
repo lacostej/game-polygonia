@@ -49,11 +49,18 @@
 - **Ending:** `src/logic/progress.ts` keeps the best hedgehog count per level (registry + localStorage).
   The final level spawns Tokiro the armadillo if every hedgehog before it was freed, else Daltorko.
   After the final clear, `IntroScene` tells one of two endings (`StoryData.ending`: Daltorko beaten, or Tokiro
-  saved), then returns to the title. Story panels time themselves from frame deltas (the scene clock can jump).
+  saved), then `CreditsScene` (Jerome's text word for word in `CREDITS`, and a link to the GitHub repo),
+  which is also on the title (Credits button or C). Story panels time themselves from frame deltas (the scene
+  clock can jump when a scene starts).
 - **Level length and difficulty** (Jerome: gradually longer and harder): `src/logic/difficulty.ts` gives each
   level a length (1-1 keeps 7 segments, each next level +1, boss approaches +1 per world) and a challenge tier.
   `src/levels/challenges.ts` holds 4 tiers of challenge segments (no hedgehogs, wood or cracked floors), and
   `grow()` spreads them between a level's hand-made segments, never before the start or after the end.
+  Every third extra segment from tier 2 on is a tunnel (`TUNNELS`): a roof up to the top of the map, which is
+  closed (`setBoundsCollision` top), so monsters cannot be flown over. Kenshya has 2 air jumps
+  (`PLAYER.maxFlaps`, was 4); a test checks every hedgehog and door is reachable (6 tiles up, 8 across).
+- **Safe start** (Jerome): no monster within `SAFE_START_COLS` (10) of the start (a test checks), and monsters
+  wait `START_CALM_MS` after the first frame (`StageScene.calm`, real time, since building a stage is slow).
 
 ## Conventions
 

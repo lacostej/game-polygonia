@@ -8,7 +8,8 @@ export const PLAYER = {
   runSpeed: 220,
   jumpSpeed: 600,
   flapSpeed: 360,
-  maxFlaps: 4,
+  /** Jumps in the air: 2, so whole levels cannot be flown over (Jerome). Gaps stay crossable (test). */
+  maxFlaps: 2,
   invulnMs: 1200,
   stompBounce: 380,
 };

@@ -83,7 +83,7 @@ const cryptEnd = seg({
 const chapelStart = seg({
   9: '.............F................',
   10: '............===...............',
-  13: '..P.....e..............G......',
+  13: '..P...........e........G......',
 });
 
 /** The chapel's wooden door: needs Fire. */
@@ -114,9 +114,9 @@ const chapelCellar = seg({
 // ---------- Level 4: Skelocto ----------
 
 const skeloctoApproach = seg({
-  6: '..........h...................',
-  7: '.........===..................',
-  13: '..P.r.g.z.a..............y.e..',
+  7: '..........h...................',
+  8: '.........===..................',
+  13: '.P..........r.g.z.a......y.e..',
 });
 
 /** Skelocto flies over the crypt: platforms let Kenshya reach it. */

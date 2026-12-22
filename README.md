@@ -52,7 +52,8 @@ Every push to `main` builds the game and publishes it with GitHub Pages
 | Action | Keys |
 | --- | --- |
 | Move | Arrow keys or A / D |
-| Jump, then float in the air (up to 4 flaps) | Space, W or Up |
+| Jump, then jump again in the air (up to 2 times) | Space, W or Up |
+| Credits (on the title screen) | C, or tap Credits |
 | Attack / use ability (hold for Stone and Fire) | J or X |
 | Drop the current ability | K or C |
 | Music on/off | M |
@@ -72,7 +73,8 @@ src/touch.ts            on-screen buttons for touch screens (they press the same
 src/scenes/BootScene    "click or press any key" screen, shown only while the browser blocks sound
 src/scenes/TitleScene   title screen with the nonagon planet
 src/scenes/LevelSelectScene  secret level select: any level or boss, both final bosses, invincibility
-src/scenes/IntroScene   the opening story and the two endings in animated panels (Space: next, Esc: skip)
+src/scenes/IntroScene   the opening story and the two endings, in animated panels (Space: next, Esc: skip)
+src/scenes/CreditsScene scrolling credits with a link to this repository
 src/scenes/StageScene   the stage: tiles, spawns, combat, abilities, HUD, win and lose
 src/entities/Player     Kenshya: movement, floating hands and feet
 src/entities/Enemy      enemy types, behaviours and the five bosses

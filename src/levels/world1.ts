@@ -151,7 +151,7 @@ const passStart = [
   '..............====............',
   SKY,
   SKY,
-  '..P.......g...................',
+  '..P...........g...............',
   GROUND, GROUND, GROUND,
 ];
 
@@ -206,11 +206,11 @@ const passEnd = [
 
 /** Pick an ability before the fight. Two hedgehogs wait on high platforms. */
 const bossApproach = [
-  SKY, SKY, SKY, SKY, SKY, SKY,
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY,
   '.....................h........',
   '....................===.......',
-  SKY, SKY, SKY, SKY, SKY,
-  '..P.g.y.e.l..............r.a..',
+  SKY, SKY, SKY, SKY,
+  '.P..........g.y.e.l......r.a..',
   GROUND, GROUND, GROUND,
 ];
 

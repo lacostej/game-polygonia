@@ -98,6 +98,12 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.updateFrozen(time);
       return;
     }
+    // Right after a level starts, monsters wait, so Kenshya is never hit at once.
+    if ((this.scene as unknown as { calm?: boolean }).calm) {
+      this.setVelocityX(0);
+      if (this.spec.move === 'fly') this.setVelocityY(0);
+      return;
+    }
     const dx = player.x - this.x;
     const near = Math.abs(dx) < 520;
     if (!near && this.spec.move !== 'fly') {

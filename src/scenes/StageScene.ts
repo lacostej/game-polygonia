@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { START_CALM_MS } from '../logic/difficulty';
 import { isTouchScreen, setGameButtonsVisible } from '../touch';
 import { drawBackground } from '../art';
 import { music } from '../audio/music';
@@ -92,6 +93,14 @@ export class StageScene extends Phaser.Scene {
 
   private worldIndex = 0;
   private training = false;
+  /**
+   * Real time (performance.now) until which monsters wait at the start, set on the first frame: building the
+   * stage can take a while, and the scene clock jumps when a scene starts.
+   */
+  calmUntil = 0;
+  get calm(): boolean {
+    return this.calmUntil === 0 || performance.now() < this.calmUntil;
+  }
   /** Set by a tap on the level clear screen (phones have no Space key). */
   private tappedToGoOn = false;
   private forcedFinalBoss: 'daltorko' | 'tokiro' | undefined;
@@ -146,13 +155,15 @@ export class StageScene extends Phaser.Scene {
     this.finished = false;
     this.pauseMenu = null;
     this.hedgehogsFreed = 0;
+    this.calmUntil = 0;
 
     this.level = parseLevel(this.levelDef.map);
     this.hedgehogsTotal = this.level.spawns.filter((x) => x.kind === 'hedgehog').length;
     const worldW = this.level.cols * TILE;
     const worldH = this.level.rows * TILE;
     this.physics.world.setBounds(0, 0, worldW, worldH + 200);
-    this.physics.world.setBoundsCollision(true, true, false, false);
+    // The top is closed too, so nobody flies over a tunnel's roof; the bottom stays open for falls.
+    this.physics.world.setBoundsCollision(true, true, true, false);
     drawBackground(this, worldW, worldH, this.world.theme);
 
     this.controls = new Controls(this);
@@ -394,6 +405,7 @@ export class StageScene extends Phaser.Scene {
 
   update(time: number): void {
     if (this.pauseMenu) return;
+    if (this.calmUntil === 0) this.calmUntil = performance.now() + START_CALM_MS;
     if (this.finished) {
       if (this.controls.jumpPressed() || this.tappedToGoOn) {
         this.tappedToGoOn = false;

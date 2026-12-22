@@ -6,7 +6,9 @@ import { CheatCode, KonamiCode } from '../src/logic/cheat';
 import { joystickKeys } from '../src/logic/joystick';
 import { BOSS_ORDER, BOSS_TUNING, pick } from '../src/logic/bosses';
 import { challengeTier, FIRST_LEVEL_SEGMENTS, interleave, MAX_TIER } from '../src/logic/difficulty';
-import { CHALLENGES } from '../src/levels/challenges';
+import { CHALLENGES, TUNNELS } from '../src/levels/challenges';
+import { parseLevel as parseMap } from '../src/logic/level';
+import { SAFE_START_COLS } from '../src/logic/difficulty';
 import { VILLAGE } from '../src/levels/village';
 import { HEDGEHOGS_IN_GAME, WORLDS } from '../src/levels/index';
 import { finalBoss, type Freed, levelKey, loadFreed, recordFreed, saveFreed, totalFreed } from '../src/logic/progress';
@@ -341,7 +343,7 @@ describe('Levels get gradually longer and harder', () => {
     expect(interleave<string | number>(['S', 'E'], [1, 2])).toEqual(['S', 1, 2, 'E']);
   });
 
-  it.each(Object.entries(CHALLENGES).flatMap(([tier, segs]) => segs.map((s, i) => [`tier ${tier} #${i}`, s] as const)))(
+  it.each([...Object.entries(CHALLENGES), ...Object.entries(TUNNELS).map(([t, s]) => [`${t} tunnel`, s] as const)].flatMap(([tier, segs]) => segs.map((s, i) => [`tier ${tier} #${i}`, s] as const)))(
     'challenge %s is 30 x 17, has no hedgehog, wood or cracked floor, and walkers stand on solid ground',
     (_name, s) => {
       expect(s).toHaveLength(17);
@@ -354,4 +356,45 @@ describe('Levels get gradually longer and harder', () => {
       );
     },
   );
+});
+
+describe('Safe starts', () => {
+  const monsters = new Set(['wobbit', 'flapgon', 'bing', 'roc', 'braise', 'spikey', 'corruptBing', 'corruptRoc', 'yata', 'foudre', 'aero', 'feuillou', 'boss']);
+  it.each(WORLDS.flatMap((w) => w.levels.map((l) => [l.name, l.map] as const)))('%s has no monster near the start', (_n, map) => {
+    const lvl = parseMap(map);
+    const near = lvl.spawns.filter((s) => monsters.has(s.kind) && Math.abs(s.col - lvl.start.col) <= SAFE_START_COLS);
+    expect(near).toEqual([]);
+  });
+});
+
+describe('Every hedgehog and door can be reached with a jump and 2 air jumps', () => {
+  // Jump 600 px/s and 2 air jumps of 360 px/s under gravity 1400 rise about 220 px: 6 tiles. 8 tiles across.
+  const RISE = 6;
+  const RUN = 8;
+  const solid = (ch: string) => '#=WC'.includes(ch);
+  it.each(WORLDS.flatMap((w) => w.levels.map((l) => [l.name, l.map] as const)))('%s', (_n, m) => {
+    const ok = (r: number, c: number) => r > 0 && r < m.length && solid(m[r][c]) && !solid(m[r - 1][c]);
+    const byCol = new Map<number, number[]>();
+    m.forEach((row, r) => [...row].forEach((_ch, c) => ok(r, c) && byCol.set(c, [...(byCol.get(c) ?? []), r])));
+    const lvl = parseMap(m);
+    let r0 = lvl.start.row;
+    while (!ok(r0, lvl.start.col)) r0++;
+    const seen = new Set([`${r0},${lvl.start.col}`]);
+    const queue = [[r0, lvl.start.col]];
+    while (queue.length) {
+      const [r, c] = queue.pop()!;
+      for (let dc = -RUN; dc <= RUN; dc++) {
+        for (const r2 of byCol.get(c + dc) ?? []) {
+          if (r - r2 > RISE || seen.has(`${r2},${c + dc}`)) continue;
+          seen.add(`${r2},${c + dc}`);
+          queue.push([r2, c + dc]);
+        }
+      }
+    }
+    const reached = (r: number, c: number) =>
+      [1, 2, 3].some((dr) => [-1, 0, 1].some((dc) => seen.has(`${r + dr},${c + dc}`)));
+    const missing = lvl.spawns.filter((s) => s.kind === 'hedgehog' && !reached(s.row, s.col));
+    expect(missing).toEqual([]);
+    expect(reached(lvl.goal.row, lvl.goal.col)).toBe(true);
+  });
 });

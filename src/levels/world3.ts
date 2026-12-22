@@ -8,7 +8,7 @@ import type { LevelDef } from './types';
 const emberStart = seg({
   9: '.................F............',
   10: '...............====...........',
-  13: '...P........e.........w.......',
+  13: '...P..........e.......w.......',
 });
 
 /** A hedgehog in a wooden hut: needs Fire. */
@@ -40,7 +40,7 @@ const emberEnd = seg({
 
 const dunesStart = seg({
   10: '..................F...........',
-  13: '...P.....r..........a.........',
+  13: '...P..........r.....a.........',
 });
 
 /** Dunes rise and fall. */
@@ -73,7 +73,7 @@ const dunesCrate = seg({
 const peaksStart = seg({
   9: '............F.................',
   10: '...........===................',
-  13: '..P.....G............R........',
+  13: '..P..........G.......R........',
 });
 
 /** Peaks over deep gaps; a hedgehog sits on the tallest one. */
@@ -114,9 +114,9 @@ const peakEnd = seg({
 // ---------- Level 4: Pentragon ----------
 
 const pentragonApproach = seg({
-  6: '....................h.........',
-  7: '...................===........',
-  13: '..P.e.l.z.g..........a.y.r....',
+  7: '....................h.........',
+  8: '...................===........',
+  13: '.P..........e.l.z.g..a.y.r....',
 });
 
 /** Pentragon's sky: high platforms to reach the flying dragon. */

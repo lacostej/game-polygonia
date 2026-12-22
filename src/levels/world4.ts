@@ -11,7 +11,7 @@ import type { LevelDef } from './types';
 const shadowStart = seg({
   10: '.................F............',
   11: '................===...........',
-  13: '...P.......w.........G........',
+  13: '...P..........w......G........',
 });
 
 /** Spikes in the dark, and a hedgehog on a ledge. */
@@ -35,7 +35,7 @@ const shadowShed = seg({
 const spiresStart = seg({
   9: '..............F...............',
   10: '.............===..............',
-  13: '...P......r..........y........',
+  13: '...P..........r......y........',
 });
 
 /** Climb the spires over a pit. */
@@ -67,7 +67,7 @@ const spireVault = seg({
 
 const gateStart = seg({
   10: '.................F............',
-  13: '...P......e.........G.....a...',
+  13: '...P..........e.....G.....a...',
 });
 
 /** The wooden castle gate: needs Fire. A hedgehog is locked behind it. */
@@ -101,7 +101,7 @@ const gatehouse = seg({
 const castleApproach = seg({
   9: '..........F...................',
   10: '.........===..................',
-  13: '..P.g.y.e.l.r.a.z.............',
+  13: '.P..........g.y.e.l.r.a.z.....',
 });
 
 /**
