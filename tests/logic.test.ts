@@ -12,6 +12,7 @@ import { SAFE_START_COLS } from '../src/logic/difficulty';
 import { VILLAGE } from '../src/levels/village';
 import { HEDGEHOGS_IN_GAME, WORLDS } from '../src/levels/index';
 import { finalBoss, type Freed, levelKey, loadFreed, recordFreed, saveFreed, totalFreed } from '../src/logic/progress';
+import { reachableFrom } from '../src/logic/reach';
 import { eighths, SONGS } from '../src/audio/songs';
 
 describe('regularPolygon', () => {
@@ -368,33 +369,11 @@ describe('Safe starts', () => {
 });
 
 describe('Every hedgehog and door can be reached with a jump and 2 air jumps', () => {
-  // Jump 600 px/s and 2 air jumps of 360 px/s under gravity 1400 rise about 220 px: 6 tiles. 8 tiles across.
-  const RISE = 6;
-  const RUN = 8;
-  const solid = (ch: string) => '#=WC'.includes(ch);
   it.each(WORLDS.flatMap((w) => w.levels.map((l) => [l.name, l.map] as const)))('%s', (_n, m) => {
-    const ok = (r: number, c: number) => r > 0 && r < m.length && solid(m[r][c]) && !solid(m[r - 1][c]);
-    const byCol = new Map<number, number[]>();
-    m.forEach((row, r) => [...row].forEach((_ch, c) => ok(r, c) && byCol.set(c, [...(byCol.get(c) ?? []), r])));
     const lvl = parseMap(m);
-    let r0 = lvl.start.row;
-    while (!ok(r0, lvl.start.col)) r0++;
-    const seen = new Set([`${r0},${lvl.start.col}`]);
-    const queue = [[r0, lvl.start.col]];
-    while (queue.length) {
-      const [r, c] = queue.pop()!;
-      for (let dc = -RUN; dc <= RUN; dc++) {
-        for (const r2 of byCol.get(c + dc) ?? []) {
-          if (r - r2 > RISE || seen.has(`${r2},${c + dc}`)) continue;
-          seen.add(`${r2},${c + dc}`);
-          queue.push([r2, c + dc]);
-        }
-      }
-    }
-    const reached = (r: number, c: number) =>
-      [1, 2, 3].some((dr) => [-1, 0, 1].some((dc) => seen.has(`${r + dr},${c + dc}`)));
-    const missing = lvl.spawns.filter((s) => s.kind === 'hedgehog' && !reached(s.row, s.col));
+    const reached = reachableFrom(m, lvl.start)!;
+    const missing = lvl.spawns.filter((s) => s.kind === 'hedgehog' && !reached(s));
     expect(missing).toEqual([]);
-    expect(reached(lvl.goal.row, lvl.goal.col)).toBe(true);
+    expect(reached(lvl.goal)).toBe(true);
   });
 });

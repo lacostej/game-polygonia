@@ -12,6 +12,8 @@ import { parseLevel, type ParsedLevel, type SpawnKind, TILE, type TileKind } fro
 import { HEDGEHOGS_IN_GAME, WORLDS } from '../levels/index';
 import type { BossKind, LevelDef, WorldDef } from '../levels/types';
 import { VILLAGE_WORLD } from '../levels/village';
+import { customWorld } from '../levels/custom';
+import type { CustomLevel } from '../logic/customLevel';
 import type { Cell, SpawnKind as Kind } from '../logic/level';
 import { finalBoss, type Freed, levelKey, loadFreed, recordFreed, saveFreed, totalFreed } from '../logic/progress';
 
@@ -51,6 +53,8 @@ export interface StageData {
   training?: boolean;
   /** From the secret level select: which final boss to fight, whatever the hedgehogs. */
   finalBoss?: 'daltorko' | 'tokiro';
+  /** A level from the level editor. Nothing is recorded, and leaving it goes back to the editor. */
+  custom?: CustomLevel;
   world?: number;
   level?: number;
   ability?: AbilityId;
@@ -93,6 +97,8 @@ export class StageScene extends Phaser.Scene {
 
   private worldIndex = 0;
   private training = false;
+  private custom: CustomLevel | undefined;
+  private customWorld: WorldDef | null = null;
   /**
    * Real time (performance.now) until which monsters wait at the start, set on the first frame: building the
    * stage can take a while, and the scene clock jumps when a scene starts.
@@ -124,13 +130,17 @@ export class StageScene extends Phaser.Scene {
 
   init(data: StageData): void {
     this.training = !!data.training;
-    this.forcedFinalBoss = data.finalBoss;
+    this.custom = data.custom;
+    this.customWorld = data.custom ? customWorld(data.custom) : null;
+    const customBoss = data.custom?.boss;
+    this.forcedFinalBoss = customBoss === 'daltorko' || customBoss === 'tokiro' ? customBoss : data.finalBoss;
     this.worldIndex = Phaser.Math.Clamp(data.world ?? 0, 0, WORLDS.length - 1);
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, this.world.levels.length - 1);
     this.startAbility = data.ability ?? 'none';
   }
 
   private get world(): WorldDef {
+    if (this.customWorld) return this.customWorld;
     return this.training ? VILLAGE_WORLD : WORLDS[this.worldIndex];
   }
 
@@ -207,13 +217,14 @@ export class StageScene extends Phaser.Scene {
     // If the browser kept audio locked, the next key press or click unlocks it.
     this.input.keyboard?.once('keydown', () => music.unlock());
     this.input.once('pointerdown', () => music.unlock());
-    this.banner(this.training ? this.levelDef.name : `${this.worldIndex + 1}-${this.levelIndex + 1}  ${this.levelDef.name}`, 0xffffff);
+    this.banner(this.training || this.custom ? this.levelDef.name : `${this.worldIndex + 1}-${this.levelIndex + 1}  ${this.levelDef.name}`, 0xffffff);
   }
 
   // ---------- Building the stage ----------
 
   private buildTiles(): void {
-    const isGround = (c: number, r: number) => this.level.tiles.some((t) => t.col === c && t.row === r && t.kind === 'ground');
+    const ground = new Set(this.level.tiles.filter((t) => t.kind === 'ground').map((t) => `${t.col},${t.row}`));
+    const isGround = (c: number, r: number) => ground.has(`${c},${r}`);
     for (const t of this.level.tiles) {
       const x = t.col * TILE + TILE / 2;
       if (t.kind === 'water') {
@@ -379,7 +390,7 @@ export class StageScene extends Phaser.Scene {
         this.add.text(width / 2, height / 2 - 90, 'Paused', { fontFamily: font, fontSize: '48px', color: '#ffca28' }).setOrigin(0.5),
         // Tappable buttons, so the menu also works on a phone (no Q or Enter key there).
         this.menuButton(width / 2, height / 2, isTouchScreen() ? 'Resume' : 'Resume  (Esc)', () => this.togglePause()),
-        this.menuButton(width / 2, height / 2 + 70, isTouchScreen() ? 'Quit to the title' : 'Quit to the title  (Q)', () => this.quitFromPause()),
+        this.menuButton(width / 2, height / 2 + 70, `${this.custom ? 'Back to the editor' : 'Quit to the title'}${isTouchScreen() ? '' : '  (Q)'}`, () => this.quitFromPause()),
       ])
       .setScrollFactor(0)
       .setDepth(130);
@@ -400,7 +411,7 @@ export class StageScene extends Phaser.Scene {
     if (!this.pauseMenu) return;
     this.time.paused = false;
     setGameButtonsVisible(true);
-    this.scene.start('title');
+    this.scene.start(this.custom ? 'editor' : 'title');
   }
 
   update(time: number): void {
@@ -409,6 +420,10 @@ export class StageScene extends Phaser.Scene {
     if (this.finished) {
       if (this.controls.jumpPressed() || this.tappedToGoOn) {
         this.tappedToGoOn = false;
+        if (this.custom) {
+          this.scene.start('editor');
+          return;
+        }
         const ability = this.player.abilities.current;
         const next = this.levelIndex + 1;
         if (next < this.world.levels.length) this.scene.restart({ world: this.worldIndex, level: next, ability });
@@ -819,7 +834,7 @@ export class StageScene extends Phaser.Scene {
     this.player.body.checkCollision.none = true;
     this.banner('Ouch! Try again', 0xffffff);
     this.time.delayedCall(1400, () =>
-      this.scene.restart({ training: this.training, world: this.worldIndex, level: this.levelIndex, finalBoss: this.forcedFinalBoss }),
+      this.scene.restart({ custom: this.custom, training: this.training, world: this.worldIndex, level: this.levelIndex, finalBoss: this.forcedFinalBoss }),
     );
   }
 
@@ -837,15 +852,18 @@ export class StageScene extends Phaser.Scene {
     const { width, height } = this.scale;
     this.add.rectangle(0, 0, width, height, 0x1d1b33, 0.75).setOrigin(0).setScrollFactor(0).setDepth(120);
     const style = { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '48px', color: '#ffca28', align: 'center' };
-    const freed = recordFreed(this.freed, levelKey(this.worldIndex, this.levelIndex), this.hedgehogsFreed);
-    this.registry.set('freed', freed);
-    saveFreed(globalThis.localStorage, freed);
-    const lastLevel = this.levelIndex === this.world.levels.length - 1;
+    const freed = this.custom ? this.freed : recordFreed(this.freed, levelKey(this.worldIndex, this.levelIndex), this.hedgehogsFreed);
+    if (!this.custom) {
+      this.registry.set('freed', freed);
+      saveFreed(globalThis.localStorage, freed);
+    }
+    const lastLevel = !this.custom && this.levelIndex === this.world.levels.length - 1;
     const lastWorld = this.worldIndex === WORLDS.length - 1;
     let title = lastLevel ? `World ${this.worldIndex + 1} clear!` : 'Level clear!';
     let story = `Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}`;
     const press = isTouchScreen() ? 'Tap or press A' : 'Press Space';
     let next = lastLevel ? `${press} for the next world` : `${press} for the next level`;
+    if (this.custom) next = `${press} to go back to the editor`;
     if (lastLevel && lastWorld) {
       title = this.savedTokiro ? 'Tokiro is saved!' : 'Daltorko is beaten!';
       story = this.savedTokiro
