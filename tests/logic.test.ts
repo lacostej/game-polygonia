@@ -10,7 +10,8 @@ import { CHALLENGES, TUNNELS } from '../src/levels/challenges';
 import { parseLevel as parseMap } from '../src/logic/level';
 import { SAFE_START_COLS } from '../src/logic/difficulty';
 import { VILLAGE } from '../src/levels/village';
-import { HEDGEHOGS_IN_GAME, WORLDS } from '../src/levels/index';
+import { HEDGEHOGS_IN_GAME, hedgehogsInWorld, WORLDS } from '../src/levels/index';
+import { levelUnlocked, loadBeaten, recordBeaten, saveBeaten, worldFreed } from '../src/logic/progress';
 import { finalBoss, type Freed, levelKey, loadFreed, recordFreed, saveFreed, totalFreed } from '../src/logic/progress';
 import { eighths, SONGS } from '../src/audio/songs';
 
@@ -396,5 +397,34 @@ describe('Every hedgehog and door can be reached with a jump and 2 air jumps', (
     const missing = lvl.spawns.filter((s) => s.kind === 'hedgehog' && !reached(s.row, s.col));
     expect(missing).toEqual([]);
     expect(reached(lvl.goal.row, lvl.goal.col)).toBe(true);
+  });
+});
+
+describe('Beaten levels and unlocking', () => {
+  const store = (data: Record<string, string> = {}) => ({
+    getItem: (k: string) => data[k] ?? null,
+    setItem: (k: string, v: string) => void (data[k] = v),
+  });
+
+  it('opens 1-1 first, then each level after the one before, and a world after its boss', () => {
+    expect(levelUnlocked(0, 0, [], 4)).toBe(true);
+    expect(levelUnlocked(0, 1, [], 4)).toBe(false);
+    expect(levelUnlocked(0, 1, ['1-1'], 4)).toBe(true);
+    expect(levelUnlocked(1, 0, ['1-1', '1-2', '1-3'], 4)).toBe(false);
+    expect(levelUnlocked(1, 0, ['1-4'], 4)).toBe(true);
+  });
+
+  it('saves beaten levels, and counts old saves with hedgehog counts as beaten', () => {
+    const s = store({ 'polygonia-beaten': '["1-1"]' });
+    expect(loadBeaten(s, { '1-2': 2 })).toEqual(['1-1', '1-2']);
+    saveBeaten(s, recordBeaten(['1-1'], '1-3'));
+    expect(loadBeaten(s)).toEqual(['1-1', '1-3']);
+    expect(loadBeaten(store({ 'polygonia-beaten': 'oops' }))).toEqual([]);
+    expect(recordBeaten(['1-1'], '1-1')).toEqual(['1-1']);
+  });
+
+  it('sums hedgehogs per world', () => {
+    expect(worldFreed({ '1-1': 2, '1-3': 1, '2-1': 3 }, 0, 4)).toBe(3);
+    expect(WORLDS.reduce((s, _w, i) => s + hedgehogsInWorld(i), 0)).toBe(HEDGEHOGS_IN_GAME);
   });
 });

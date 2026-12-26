@@ -13,7 +13,7 @@ import { HEDGEHOGS_IN_GAME, WORLDS } from '../levels/index';
 import type { BossKind, LevelDef, WorldDef } from '../levels/types';
 import { VILLAGE_WORLD } from '../levels/village';
 import type { Cell, SpawnKind as Kind } from '../logic/level';
-import { finalBoss, type Freed, levelKey, loadFreed, recordFreed, saveFreed, totalFreed } from '../logic/progress';
+import { type Beaten, finalBoss, type Freed, levelKey, loadBeaten, loadFreed, recordBeaten, recordFreed, saveBeaten, saveFreed, totalFreed } from '../logic/progress';
 
 type Tile = Phaser.Physics.Arcade.Image & { kind: TileKind; col: number; row: number };
 type Shard = Phaser.Physics.Arcade.Image & { ability: AbilityId; pickupAt: number; expireAt: number };
@@ -49,6 +49,8 @@ const SHARD_LIFETIME_MS = 6000;
 export interface StageData {
   /** Kenshya's village, the training ground. */
   training?: boolean;
+  /** Health carried over from the level before (Jerome); a level entered from the level select starts full. */
+  hp?: number;
   /** From the secret level select: which final boss to fight, whatever the hedgehogs. */
   finalBoss?: 'daltorko' | 'tokiro';
   world?: number;
@@ -93,6 +95,7 @@ export class StageScene extends Phaser.Scene {
 
   private worldIndex = 0;
   private training = false;
+  private startHp: number | undefined;
   /**
    * Real time (performance.now) until which monsters wait at the start, set on the first frame: building the
    * stage can take a while, and the scene clock jumps when a scene starts.
@@ -128,6 +131,7 @@ export class StageScene extends Phaser.Scene {
     this.worldIndex = Phaser.Math.Clamp(data.world ?? 0, 0, WORLDS.length - 1);
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, this.world.levels.length - 1);
     this.startAbility = data.ability ?? 'none';
+    this.startHp = data.hp;
   }
 
   private get world(): WorldDef {
@@ -245,6 +249,7 @@ export class StageScene extends Phaser.Scene {
   private buildSpawns(): void {
     const { start, goal } = this.level;
     this.player = new Player(this, start.col * TILE + TILE / 2, (start.row + 1) * TILE - 22);
+    if (this.startHp !== undefined) this.player.hp = Phaser.Math.Clamp(this.startHp, 1, PLAYER.maxHp);
 
     // The door is open unless the level has a boss to beat first.
     this.goalOpen = !this.level.spawns.some((s) => s.kind === 'boss');
@@ -379,7 +384,7 @@ export class StageScene extends Phaser.Scene {
         this.add.text(width / 2, height / 2 - 90, 'Paused', { fontFamily: font, fontSize: '48px', color: '#ffca28' }).setOrigin(0.5),
         // Tappable buttons, so the menu also works on a phone (no Q or Enter key there).
         this.menuButton(width / 2, height / 2, isTouchScreen() ? 'Resume' : 'Resume  (Esc)', () => this.togglePause()),
-        this.menuButton(width / 2, height / 2 + 70, isTouchScreen() ? 'Quit to the title' : 'Quit to the title  (Q)', () => this.quitFromPause()),
+        this.menuButton(width / 2, height / 2 + 70, isTouchScreen() ? 'Back to the level select' : 'Back to the level select  (Q)', () => this.quitFromPause()),
       ])
       .setScrollFactor(0)
       .setDepth(130);
@@ -400,7 +405,8 @@ export class StageScene extends Phaser.Scene {
     if (!this.pauseMenu) return;
     this.time.paused = false;
     setGameButtonsVisible(true);
-    this.scene.start('title');
+    // Back to the level select, in this world's room (the village goes to the main room).
+    this.scene.start('hub', this.training ? { room: 'hub', at: 0 } : { room: this.worldIndex, at: this.levelIndex + 1 });
   }
 
   update(time: number): void {
@@ -411,8 +417,10 @@ export class StageScene extends Phaser.Scene {
         this.tappedToGoOn = false;
         const ability = this.player.abilities.current;
         const next = this.levelIndex + 1;
-        if (next < this.world.levels.length) this.scene.restart({ world: this.worldIndex, level: next, ability });
-        else if (this.worldIndex + 1 < WORLDS.length) this.scene.restart({ world: this.worldIndex + 1, level: 0, ability });
+        // The next level keeps Kenshya's health and ability; after a world's boss, back to the level select
+        // in front of the next world's door (the village is door 0).
+        if (next < this.world.levels.length) this.scene.restart({ world: this.worldIndex, level: next, ability, hp: this.player.hp });
+        else if (this.worldIndex + 1 < WORLDS.length) this.scene.start('hub', { room: 'hub', at: this.worldIndex + 2 });
         else this.scene.start('intro', { ending: this.savedTokiro ? 'tokiro' : 'daltorko', freed: totalFreed(this.registry.get('freed') ?? this.freed) });
       }
       return;
@@ -825,9 +833,9 @@ export class StageScene extends Phaser.Scene {
 
   private stageClear(): void {
     if (this.training) {
-      // The village door goes back to the title screen.
+      // The village door goes back to the level select.
       this.finished = true;
-      this.scene.start('title');
+      this.scene.start('hub', { room: 'hub', at: 0 });
       return;
     }
     this.finished = true;
@@ -840,12 +848,18 @@ export class StageScene extends Phaser.Scene {
     const freed = recordFreed(this.freed, levelKey(this.worldIndex, this.levelIndex), this.hedgehogsFreed);
     this.registry.set('freed', freed);
     saveFreed(globalThis.localStorage, freed);
+    const beaten = recordBeaten(
+      (this.registry.get('beaten') as Beaten | undefined) ?? loadBeaten(globalThis.localStorage, freed),
+      levelKey(this.worldIndex, this.levelIndex),
+    );
+    this.registry.set('beaten', beaten);
+    saveBeaten(globalThis.localStorage, beaten);
     const lastLevel = this.levelIndex === this.world.levels.length - 1;
     const lastWorld = this.worldIndex === WORLDS.length - 1;
     let title = lastLevel ? `World ${this.worldIndex + 1} clear!` : 'Level clear!';
     let story = `Hedgehogs freed: ${this.hedgehogsFreed} / ${this.hedgehogsTotal}`;
     const press = isTouchScreen() ? 'Tap or press A' : 'Press Space';
-    let next = lastLevel ? `${press} for the next world` : `${press} for the next level`;
+    let next = lastLevel ? `${press} to go back to the level select` : `${press} for the next level`;
     if (lastLevel && lastWorld) {
       title = this.savedTokiro ? 'Tokiro is saved!' : 'Daltorko is beaten!';
       story = this.savedTokiro

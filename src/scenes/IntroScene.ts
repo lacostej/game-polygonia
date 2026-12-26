@@ -557,9 +557,9 @@ export class IntroScene extends Phaser.Scene {
     if (this.done) return;
     this.done = true;
     this.cameras.main.fadeOut(400);
-    // After the opening comes the first level; after an ending, the credits.
+    // After the opening comes the level select; after an ending, the credits.
     this.cameras.main.once('camerafadeoutcomplete', () =>
-      this.ending ? this.scene.start('credits') : this.scene.start('stage', { world: 0, level: 0 }),
+      this.ending ? this.scene.start('credits') : this.scene.start('hub', { room: 'hub', at: 1 }),
     );
   }
 

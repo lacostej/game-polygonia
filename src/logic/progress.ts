@@ -50,3 +50,54 @@ export function saveFreed(store: KeyValueStore | undefined, freed: Freed): void 
     // Storage can be unavailable (private mode, sandboxed page); progress then lasts until reload.
   }
 }
+
+// ---------- Beaten levels and what they unlock ----------
+
+/** Keys ("world-level", counted from 1) of the levels finished at least once. */
+export type Beaten = string[];
+
+const BEATEN_KEY = 'polygonia-beaten';
+
+/**
+ * Loads the beaten levels. A level with a saved hedgehog count was finished (counts are saved at the
+ * level's end), so saves from before beaten levels were kept still unlock what they reached.
+ */
+export function loadBeaten(store: KeyValueStore | undefined, freed: Freed = {}): Beaten {
+  let saved: string[] = [];
+  try {
+    const parsed: unknown = JSON.parse(store?.getItem(BEATEN_KEY) ?? '[]');
+    if (Array.isArray(parsed)) saved = parsed.filter((k): k is string => typeof k === 'string');
+  } catch {
+    // A broken save counts as nothing beaten.
+  }
+  return [...new Set([...saved, ...Object.keys(freed)])].sort();
+}
+
+export function saveBeaten(store: KeyValueStore | undefined, beaten: Beaten): void {
+  try {
+    store?.setItem(BEATEN_KEY, JSON.stringify(beaten));
+  } catch {
+    // See saveFreed.
+  }
+}
+
+export function recordBeaten(beaten: Beaten, key: string): Beaten {
+  return beaten.includes(key) ? beaten : [...beaten, key].sort();
+}
+
+/**
+ * Level 1-1 is always open; every other level opens once the one before it is beaten, and a world's first
+ * level opens once the last level (the boss) of the world before is beaten.
+ */
+export function levelUnlocked(world: number, level: number, beaten: Beaten, levelsPerWorld: number): boolean {
+  if (world === 0 && level === 0) return true;
+  if (level > 0) return beaten.includes(levelKey(world, level - 1));
+  return beaten.includes(levelKey(world - 1, levelsPerWorld - 1));
+}
+
+/** Hedgehogs freed in one world, summed over its levels. */
+export function worldFreed(freed: Freed, world: number, levelsPerWorld: number): number {
+  let sum = 0;
+  for (let l = 0; l < levelsPerWorld; l++) sum += freed[levelKey(world, l)] ?? 0;
+  return sum;
+}
