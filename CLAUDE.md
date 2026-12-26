@@ -43,9 +43,22 @@
   text names the on-screen buttons on touch screens (`isTouchScreen`) instead of keyboard keys.
   The game config sets `input.activePointers: 4`: Phaser also tracks touches on the DOM pad, so with one pointer a
   thumb held on the joystick swallowed menu taps. The pause menu hides `#game-buttons` (joystick and A B X Y).
+- **Playable level select** (`HubScene`, Jerome): rooms Kenshya walks in, one door per choice (Up or tap to
+  enter). The main room has the Village and the 4 worlds; each world room has its levels and a Back door. Doors
+  show freed / total hedgehogs, a check mark once beaten, and stay locked until the level before is beaten
+  (`levelUnlocked` in `progress.ts`; beaten levels saved under `polygonia-beaten`, and old saves with hedgehog
+  counts count as beaten). Play opens the intro the first time, then the hub. A clear goes to the next level
+  keeping health (`StageData.hp`) and ability; after a world's boss, back to the hub at the next world's door.
+  Entering from the hub or dying starts with full health. Pause and the village door go back to the hub.
 - **Training village** (`src/levels/village.ts`, `StageScene` with `{ training: true }`): creatures respawn
   after 4 s, `~` water tiles are not solid and allow fishing (Down + attack near the shore), `S` Sanoit
   villagers are decoration. The door returns to the title.
+- **Level editor** (`EditorScene`, `src/editor/`, rules in `src/logic/customLevel.ts`): page elements over the game,
+  not Phaser objects, because it needs text fields, scrolling and the whole window. The view object outlives the
+  scene, so undo and position survive a try. Custom levels use the game's text maps (17 rows, `basedOn` keeps the
+  level they were copied from), so one can later replace a game level; for now they stay separate and record no
+  progress (`StageData.custom`). Saved under `polygonia-my-levels`; shared as `#level=` links, always checked by
+  `readLevel`. A new tile or creature needs an entry in `src/editor/palette.ts` (a test checks).
 - **Ending:** `src/logic/progress.ts` keeps the best hedgehog count per level (registry + localStorage).
   The final level spawns Tokiro the armadillo if every hedgehog before it was freed, else Daltorko.
   After the final clear, `IntroScene` tells one of two endings (`StoryData.ending`: Daltorko beaten, or Tokiro

@@ -4,7 +4,9 @@ import {
   blankLevel, type CustomLevel, deleteLevel, fillBox, findProblems, fromShareCode, History, LEVEL_ROWS, loadLevels, MAX_COLS,
   packMap, paintLine, place, readLevel, resize, saveLevel, startNear, toShareCode, unpackMap,
 } from '../src/logic/customLevel';
-import { parseLevel } from '../src/logic/level';
+import { PALETTE } from '../src/editor/palette';
+import { COPYABLE, copyGameLevel, customWorld } from '../src/levels/custom';
+import { parseLevel, SPAWN_CHARS, TILE_CHARS } from '../src/logic/level';
 
 const count = (map: string[], ch: string) => map.join('').split(ch).length - 1;
 const memoryStore = () => {
@@ -149,5 +151,22 @@ describe('saving and sharing custom levels', () => {
     expect(back.id).not.toBe(level.id);
     expect({ ...back, id: level.id }).toEqual(level);
     for (const junk of ['', 'hello', 'https://example.org/', code.slice(5)]) expect(fromShareCode(junk)).toBeNull();
+  });
+});
+
+describe('the editor and the game', () => {
+  it('offers everything that a map can hold', () => {
+    const offered = new Set(PALETTE.flatMap((g) => g.items).map((i) => i.ch));
+    for (const ch of ['P', 'D', ...Object.keys(TILE_CHARS), ...Object.keys(SPAWN_CHARS)]) expect(offered).toContain(ch);
+  });
+
+  it.each(COPYABLE.map((c) => c.key))('copies game level %s into a level that can be saved and played', (key) => {
+    const copy = copyGameLevel(key)!;
+    expect(readLevel(copy)).toEqual(copy);
+    const original = COPYABLE.find((c) => c.key === key)!;
+    const world = customWorld(copy);
+    expect(world.theme).toBe(original.theme);
+    expect(world.levels[0].map).toEqual(original.level.map);
+    if (original.level.boss) expect(world.levels[0].boss).toBe(original.level.boss);
   });
 });

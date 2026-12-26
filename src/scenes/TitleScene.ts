@@ -6,7 +6,7 @@ import { HEDGEHOGS_IN_GAME } from '../levels/index';
 import { CheatCode, KonamiCode } from '../logic/cheat';
 import { hasSharedLevel } from '../editor/sharedLink';
 import { isTouchScreen } from '../touch';
-import { type Freed, loadFreed, totalFreed } from '../logic/progress';
+import { type Freed, loadBeaten, loadFreed, totalFreed } from '../logic/progress';
 
 /** The core: five dodecahedrons, drawn flat here as pentagons. */
 const CORE_PIECES = 5;
@@ -81,9 +81,11 @@ export class TitleScene extends Phaser.Scene {
       if (started) return;
       started = true;
       music.unlock();
-      // A new game opens with the story; the secret world select goes straight to a world.
-      if (world === 0) this.scene.start('intro');
-      else this.scene.start('stage', { world, level: 0 });
+      // The first game opens with the story; after that, Play goes straight to the level select.
+      const beaten = loadBeaten(globalThis.localStorage, freed);
+      this.registry.set('beaten', beaten);
+      if (world === 0 && beaten.length === 0) this.scene.start('intro');
+      else this.scene.start('hub', { room: 'hub', at: 1 });
     };
     const village = () => {
       if (started) return;

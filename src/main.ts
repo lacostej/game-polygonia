@@ -4,6 +4,7 @@ import { BootScene } from './scenes/BootScene';
 import { hasSharedLevel } from './editor/sharedLink';
 import { CreditsScene } from './scenes/CreditsScene';
 import { EditorScene } from './scenes/EditorScene';
+import { HubScene } from './scenes/HubScene';
 import { IntroScene } from './scenes/IntroScene';
 import { LevelSelectScene } from './scenes/LevelSelectScene';
 import { StageScene } from './scenes/StageScene';
@@ -24,7 +25,7 @@ const game = new Phaser.Game({
     default: 'arcade',
     arcade: { gravity: { x: 0, y: 1400 }, debug: false },
   },
-  scene: [BootScene, TitleScene, IntroScene, LevelSelectScene, StageScene, CreditsScene, EditorScene],
+  scene: [BootScene, TitleScene, IntroScene, LevelSelectScene, HubScene, StageScene, CreditsScene, EditorScene],
 });
 
 installTouchControls();

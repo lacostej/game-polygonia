@@ -54,6 +54,8 @@ Every push to `main` builds the game and publishes it with GitHub Pages
 | Move | Arrow keys or A / D |
 | Jump, then jump again in the air (up to 2 times) | Space, W or Up |
 | Credits (on the title screen) | C, or tap Credits |
+| Level editor (on the title screen) | E, or tap Editor |
+| Enter a door in the level select | Up, or tap the door |
 | Attack / use ability (hold for Stone and Fire) | J or X |
 | Drop the current ability | K or C |
 | Music on/off | M |
@@ -75,7 +77,9 @@ src/scenes/TitleScene   title screen with the nonagon planet
 src/scenes/LevelSelectScene  secret level select: any level or boss, both final bosses, invincibility
 src/scenes/IntroScene   the opening story and the two endings, in animated panels (Space: next, Esc: skip)
 src/scenes/CreditsScene scrolling credits with a link to this repository
+src/scenes/HubScene     the level select rooms: village, worlds, levels (locked doors, hedgehog counts)
 src/scenes/StageScene   the stage: tiles, spawns, combat, abilities, HUD, win and lose
+src/scenes/EditorScene  opens the level editor (src/editor/: its screens, palette and map drawing)
 src/entities/Player     Kenshya: movement, floating hands and feet
 src/entities/Enemy      enemy types, behaviours and the five bosses
 src/logic/              pure TypeScript (no Phaser): polygons, ability rules, level parser, hedgehog progress
@@ -84,7 +88,20 @@ src/levels/             text maps (world1.ts to world4.ts, village.ts; legend in
 tests/                  Vitest unit tests for src/logic and the level maps
 ```
 
-## Editing the levels
+## Level editor
+
+**Editor** on the title screen opens "My levels". Make a new level or start from a copy of a game level, then:
+
+- pick something at the bottom and draw on the map (Draw follows the finger, Box fills a rectangle, the right
+  mouse button erases; Move or two fingers drag the map; the strip below the map jumps along the level);
+- **Play** tries the level from its start, **From here** from the part on screen; Pause leads back to the editor;
+- Look, length picks the world's look and song, and how long the level is;
+- notes at the top left point out problems, such as a missing door or a hedgehog that looks too far to reach.
+
+Every change is saved in this browser (`localStorage`). **Share** makes a link that holds the whole level: whoever
+opens it gets their own copy. My levels are separate from the game's levels and do not count for its progress.
+
+## Editing the game's levels
 
 Open `src/levels/world1.ts` to `world4.ts`. Each level is built from 30-column segments placed side by side;
 `WORLD_1` to `WORLD_4` list the levels in play order. Change characters to move platforms, enemies and

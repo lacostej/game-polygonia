@@ -18,3 +18,13 @@ export const HEDGEHOGS_IN_GAME = WORLDS.flatMap((w) => w.levels).reduce(
   (sum, l) => sum + parseLevel(l.map).spawns.filter((s) => s.kind === 'hedgehog').length,
   0,
 );
+
+/** Hedgehogs in one level (shown on the level select doors). */
+export function hedgehogsIn(world: number, level: number): number {
+  return parseLevel(WORLDS[world].levels[level].map).spawns.filter((s) => s.kind === 'hedgehog').length;
+}
+
+/** Hedgehogs in one world. */
+export function hedgehogsInWorld(world: number): number {
+  return WORLDS[world].levels.reduce((sum, _l, i) => sum + hedgehogsIn(world, i), 0);
+}
