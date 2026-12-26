@@ -53,6 +53,12 @@
 - **Training village** (`src/levels/village.ts`, `StageScene` with `{ training: true }`): creatures respawn
   after 4 s, `~` water tiles are not solid and allow fishing (Down + attack near the shore), `S` Sanoit
   villagers are decoration. The door returns to the title.
+- **Level editor** (`EditorScene`, `src/editor/`, rules in `src/logic/customLevel.ts`): page elements over the game,
+  not Phaser objects, because it needs text fields, scrolling and the whole window. The view object outlives the
+  scene, so undo and position survive a try. Custom levels use the game's text maps (17 rows, `basedOn` keeps the
+  level they were copied from), so one can later replace a game level; for now they stay separate and record no
+  progress (`StageData.custom`). Saved under `polygonia-my-levels`; shared as `#level=` links, always checked by
+  `readLevel`. A new tile or creature needs an entry in `src/editor/palette.ts` (a test checks).
 - **Ending:** `src/logic/progress.ts` keeps the best hedgehog count per level (registry + localStorage).
   The final level spawns Tokiro the armadillo if every hedgehog before it was freed, else Daltorko.
   After the final clear, `IntroScene` tells one of two endings (`StoryData.ending`: Daltorko beaten, or Tokiro

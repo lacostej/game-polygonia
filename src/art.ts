@@ -510,7 +510,7 @@ type G = Phaser.GameObjects.Graphics;
 const fillPoly = (g: G, pts: Point[]) => g.fillPoints(pts as unknown as Phaser.Math.Vector2[], true);
 
 /** Sky colours from top to bottom, drawn as flat horizontal bands (no gradients). */
-const SKIES: Record<ThemeId, number[]> = {
+export const SKIES: Record<ThemeId, number[]> = {
   sunrise: [0x7fb8f0, 0xa8cdf2, 0xf7c7a3, 0xffd9a0],
   graveyard: [0xa9c6d8, 0xbfd4e0, 0xd3e0e6, 0xe2e9ec],
   sunset: [0x4a2f7a, 0x8e3f7f, 0xe0604a, 0xff9a4a, 0xffc35c],

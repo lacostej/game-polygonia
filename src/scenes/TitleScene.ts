@@ -4,6 +4,7 @@ import { regularPolygon } from '../logic/polygon';
 import { music } from '../audio/music';
 import { HEDGEHOGS_IN_GAME } from '../levels/index';
 import { CheatCode, KonamiCode } from '../logic/cheat';
+import { hasSharedLevel } from '../editor/sharedLink';
 import { isTouchScreen } from '../touch';
 import { type Freed, loadBeaten, loadFreed, totalFreed } from '../logic/progress';
 
@@ -20,6 +21,10 @@ export class TitleScene extends Phaser.Scene {
 
   create(): void {
     buildTextures(this);
+    if (hasSharedLevel()) {
+      this.scene.start('editor');
+      return;
+    }
     const { width, height } = this.scale;
     this.add.rectangle(0, 0, width, height, 0x1d1b33).setOrigin(0);
     // Stars are small diamonds, never dots.
@@ -107,9 +112,17 @@ export class TitleScene extends Phaser.Scene {
       music.unlock();
       this.scene.start('credits');
     };
-    button(width / 2 - 240, touch ? 'Play' : 'Play  (Space)', () => start(0));
-    button(width / 2, touch ? 'Village' : 'Village  (V)', village);
-    button(width / 2 + 240, touch ? 'Credits' : 'Credits  (C)', credits);
+    const editor = () => {
+      if (started) return;
+      started = true;
+      music.unlock();
+      this.scene.start('editor');
+    };
+    button(width / 2 - 345, touch ? 'Play' : 'Play  (Space)', () => start(0));
+    button(width / 2 - 115, touch ? 'Village' : 'Village  (V)', village);
+    button(width / 2 + 115, touch ? 'Editor' : 'Editor  (E)', editor);
+    button(width / 2 + 345, touch ? 'Credits' : 'Credits  (C)', credits);
+    this.input.keyboard?.once('keydown-E', editor);
     this.input.keyboard?.once('keydown-V', village);
     this.input.keyboard?.once('keydown-C', credits);
     const cheat = new CheatCode('polygonia');
@@ -133,6 +146,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   update(time: number): void {
+    if (!this.planet) return;
     // The planet seen from space is a nonagon; its core glows in shifting colours.
     const g = this.planet;
     g.clear();
