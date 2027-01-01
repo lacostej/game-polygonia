@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { music } from './audio/music';
 import { BootScene } from './scenes/BootScene';
+import { hasSharedLevel } from './editor/sharedLink';
 import { CreditsScene } from './scenes/CreditsScene';
+import { EditorScene } from './scenes/EditorScene';
 import { HubScene } from './scenes/HubScene';
 import { IntroScene } from './scenes/IntroScene';
 import { LevelSelectScene } from './scenes/LevelSelectScene';
@@ -23,10 +25,15 @@ const game = new Phaser.Game({
     default: 'arcade',
     arcade: { gravity: { x: 0, y: 1400 }, debug: false },
   },
-  scene: [BootScene, TitleScene, IntroScene, LevelSelectScene, HubScene, StageScene, CreditsScene],
+  scene: [BootScene, TitleScene, IntroScene, LevelSelectScene, HubScene, StageScene, CreditsScene, EditorScene],
 });
 
 installTouchControls();
+
+// A shared level's link pasted while the game is already open only changes the part after #: start again with it.
+window.addEventListener('hashchange', () => {
+  if (hasSharedLevel()) window.location.reload();
+});
 
 // Exposed so automated play tests can inspect the running game and its music.
 Object.assign(window, { polygonia: game, polygoniaMusic: music });
