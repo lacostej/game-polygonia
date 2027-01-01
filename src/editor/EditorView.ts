@@ -1,4 +1,6 @@
 import { COPYABLE, copyGameLevel } from '../levels/custom';
+import { ORIGINAL_WORLDS, REPLACED } from '../levels/index';
+import { publishAddress, slotProblem } from '../levels/published';
 import type { ThemeId } from '../levels/types';
 import {
   blankLevel, type CustomLevel, deleteLevel, type Drawing, fillBox, findProblems, fromShareCode, History, isTerrain, loadLevels,
@@ -13,6 +15,8 @@ import { shareLink } from './sharedLink';
 const THEME_NAMES: Record<ThemeId, string> = {
   sunrise: 'Sunrise (world 1)', graveyard: 'Graveyard (world 2)', sunset: 'Sunset (world 3)', dark: 'Dark (world 4)', village: 'Village',
 };
+const ON_GITHUB = 'GitHub opens with everything filled in: press "Commit changes" there. The game changes a few minutes later. '
+  + 'Only people who can change the game\'s repository can do it; for others, GitHub sends it as a proposal.';
 const MAX_CELL = 64;
 /** Cells smaller than this are hard to hit with a finger, so small screens scroll up and down instead. */
 const MIN_COMFORT_CELL = 22;
@@ -136,6 +140,7 @@ export class EditorView {
       ),
       ...levels.map((l) => this.card(l)),
       ...(levels.length ? [] : [el('p', { textContent: 'No levels yet. Make a new one, or start from a copy of a game level.' })]),
+      ...this.replacedLevels(),
     );
     this.home.scrollTop = 0;
   }
@@ -175,6 +180,7 @@ export class EditorView {
         button('Edit', () => this.openLevel(level), 'main'),
         play,
         button('Share', () => this.showLink(level)),
+        button('Put in the game', () => this.askForPlace(level)),
         button('Copy', () => {
           const twin = { ...level, id: newId(), name: `${level.name} (copy)`.slice(0, MAX_NAME) };
           const ok = saveLevel(globalThis.localStorage, twin);
@@ -211,6 +217,56 @@ export class EditorView {
       box,
       el('div', { className: 'row' }, copy, button('Close', () => close())),
     );
+  }
+
+  /** The game levels that were replaced, each with a way back. */
+  private replacedLevels(): HTMLElement[] {
+    if (!REPLACED.length) return [];
+    return [
+      el('h2', { textContent: 'Replaced in the game' }),
+      ...REPLACED.map((key) =>
+        el(
+          'div',
+          { className: 'row' },
+          el('span', { textContent: `${key}  ${COPYABLE.find((c) => c.key === key)?.level.name ?? ''}` }),
+          button('Bring the original back', () => {
+            const close = this.dialog(
+              el('p', { textContent: `Everyone who plays will get the original ${key} again. ${ON_GITHUB}` }),
+              el('div', { className: 'row' }, this.githubLink(publishAddress(key, 'original')!, () => close()), button('Cancel', () => close())),
+            );
+          }),
+        ),
+      ),
+    ];
+  }
+
+  private githubLink(href: string, onclick?: () => void): HTMLAnchorElement {
+    return el('a', { href, target: '_blank', rel: 'noopener', className: 'main', textContent: 'Continue on GitHub', onclick: onclick ?? null });
+  }
+
+  /** Chooses which game level this one replaces, for everyone who plays. */
+  private askForPlace(level: CustomLevel): void {
+    const places = ORIGINAL_WORLDS.flatMap((w, wi) => w.levels.map((target, li) => ({ key: `${wi + 1}-${li + 1}`, target })));
+    const choice = el('select', { ariaLabel: 'Game level to replace' });
+    for (const { key, target } of places) choice.append(el('option', { value: key, textContent: `${key}  ${target.name}` }));
+    if (places.some((p) => p.key === level.basedOn)) choice.value = level.basedOn!;
+    const note = el('p');
+    const go = el('span');
+    const refresh = () => {
+      const { key, target } = places.find((p) => p.key === choice.value)!;
+      const address = publishAddress(key, level);
+      const problem = slotProblem(level, target) ?? (address ? null : 'This level is too big to send this way. Make it shorter or simpler.');
+      note.textContent = problem ?? `"${level.name}" will replace ${key} for everyone who plays. ${ON_GITHUB}`;
+      go.replaceChildren(...(problem ? [] : [this.githubLink(address!, () => close())]));
+    };
+    choice.onchange = refresh;
+    const close = this.dialog(
+      el('p', { textContent: 'Which level of the game should it replace?' }),
+      el('div', { className: 'row' }, choice),
+      note,
+      el('div', { className: 'row' }, go, button('Cancel', () => close())),
+    );
+    refresh();
   }
 
   private askForLink(): void {

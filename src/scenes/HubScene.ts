@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { drawBackground } from '../art';
 import { music } from '../audio/music';
-import { hedgehogsIn, hedgehogsInWorld, WORLDS } from '../levels/index';
+import { countedFreed, hedgehogsIn, hedgehogsInWorld, WORLDS } from '../levels/index';
 import type { ThemeId } from '../levels/types';
 import { type Beaten, type Freed, levelKey, levelUnlocked, loadBeaten, loadFreed, worldFreed } from '../logic/progress';
 import { isTouchScreen } from '../touch';
@@ -63,7 +63,7 @@ export class HubScene extends Phaser.Scene {
 
   /** The doors of the current room, left to right. */
   private roomDoors(): Door[] {
-    const freed = this.freed;
+    const freed = countedFreed(this.freed);
     const beaten = this.beaten;
     if (this.room === 'hub') {
       return [

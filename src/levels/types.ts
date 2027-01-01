@@ -10,6 +10,11 @@ export interface LevelDef {
   boss?: BossKind;
   /** Training ground: defeated creatures come back, no hedgehogs to count. */
   training?: boolean;
+  /** Only for levels made in the editor: their own look and song instead of their world's. */
+  theme?: ThemeId;
+  song?: SongId;
+  /** Which of the two final bosses to fight, whatever the hedgehogs. */
+  finalBoss?: 'daltorko' | 'tokiro';
 }
 
 export interface WorldDef {

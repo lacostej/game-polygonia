@@ -10,7 +10,7 @@ import { CHALLENGES, TUNNELS } from '../src/levels/challenges';
 import { parseLevel as parseMap } from '../src/logic/level';
 import { SAFE_START_COLS } from '../src/logic/difficulty';
 import { VILLAGE } from '../src/levels/village';
-import { HEDGEHOGS_IN_GAME, hedgehogsInWorld, WORLDS } from '../src/levels/index';
+import { HEDGEHOGS_IN_GAME, hedgehogsInWorld, ORIGINAL_WORLDS as WORLDS } from '../src/levels/index';
 import { levelUnlocked, loadBeaten, recordBeaten, saveBeaten, worldFreed } from '../src/logic/progress';
 import { finalBoss, type Freed, levelKey, loadFreed, recordFreed, saveFreed, totalFreed } from '../src/logic/progress';
 import { reachableFrom } from '../src/logic/reach';

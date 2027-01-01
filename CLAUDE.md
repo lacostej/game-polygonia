@@ -56,9 +56,14 @@
 - **Level editor** (`EditorScene`, `src/editor/`, rules in `src/logic/customLevel.ts`): page elements over the game,
   not Phaser objects, because it needs text fields, scrolling and the whole window. The view object outlives the
   scene, so undo and position survive a try. Custom levels use the game's text maps (17 rows, `basedOn` keeps the
-  level they were copied from), so one can later replace a game level; for now they stay separate and record no
+  level they were copied from), so they can replace game levels. Trying one from the editor records no
   progress (`StageData.custom`). Saved under `polygonia-my-levels`; shared as `#level=` links, always checked by
   `readLevel`. A new tile or creature needs an entry in `src/editor/palette.ts` (a test checks).
+- **Replaced levels** (Jerome: editor levels can replace the game's, for everyone): `src/levels/published.ts` puts the
+  files of `src/levels/published/` in place of the originals at build time. The site has no server and no secrets, so the
+  editor opens GitHub's filled-in "new file" page and a person with write access commits it. Newest file per level
+  wins; names carry a time because GitHub's page cannot overwrite a file. `ORIGINAL_WORLDS` is the hand-made game (the
+  design tests check that one), `WORLDS` is what is played. Saved hedgehog counts go through `countedFreed`.
 - **Ending:** `src/logic/progress.ts` keeps the best hedgehog count per level (registry + localStorage).
   The final level spawns Tokiro the armadillo if every hedgehog before it was freed, else Daltorko.
   After the final clear, `IntroScene` tells one of two endings (`StoryData.ending`: Daltorko beaten, or Tokiro

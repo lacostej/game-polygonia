@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { buildTextures } from '../art';
 import { regularPolygon } from '../logic/polygon';
 import { music } from '../audio/music';
-import { HEDGEHOGS_IN_GAME } from '../levels/index';
+import { countedFreed, HEDGEHOGS_IN_GAME } from '../levels/index';
 import { CheatCode, KonamiCode } from '../logic/cheat';
 import { hasSharedLevel } from '../editor/sharedLink';
 import { isTouchScreen } from '../touch';
@@ -59,7 +59,7 @@ export class TitleScene extends Phaser.Scene {
       const help = isTouchScreen()
         ? 'Tap Play to start. In the game, use the buttons on the screen'
         : 'Arrows or A/D: move    Space/W: jump (twice more in the air)\nJ or X: attack / use ability    K or C: drop ability    M: music    Esc: pause / quit';
-      info.setText(`Hedgehogs freed: ${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}\n\n${help}${secret && !isTouchScreen() ? '    L: level select' : ''}`);
+      info.setText(`Hedgehogs freed: ${totalFreed(countedFreed(freed))} / ${HEDGEHOGS_IN_GAME}\n\n${help}${secret && !isTouchScreen() ? '    L: level select' : ''}`);
     };
     refresh();
 

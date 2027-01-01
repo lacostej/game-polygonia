@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { WORLDS } from '../src/levels/index';
+import { countedFreed, hedgehogsIn, ORIGINAL_WORLDS as WORLDS } from '../src/levels/index';
+import { applyPublished, publishAddress, PUBLISHED_FILES, readPublished, slotProblem } from '../src/levels/published';
 import {
   blankLevel, type CustomLevel, deleteLevel, fillBox, findProblems, fromShareCode, History, LEVEL_ROWS, loadLevels, MAX_COLS,
   packMap, paintLine, place, readLevel, resize, saveLevel, startNear, toShareCode, unpackMap,
@@ -168,5 +169,63 @@ describe('the editor and the game', () => {
     expect(world.theme).toBe(original.theme);
     expect(world.levels[0].map).toEqual(original.level.map);
     if (original.level.boss) expect(world.levels[0].boss).toBe(original.level.boss);
+  });
+});
+
+describe('levels published from the editor', () => {
+  const at = (key: string, level: CustomLevel | 'original', iso: string): Record<string, unknown> => {
+    const query = new URL(publishAddress(key, level, new Date(iso))!).searchParams;
+    return { [`./published/${query.get('filename')}`]: JSON.parse(query.get('value')!) };
+  };
+  const mine = { ...blankLevel('Maxime & co #1'), theme: 'dark' as const };
+  const withBoss = (boss: CustomLevel['boss']) => ({ ...mine, boss, map: place(mine.map, 40, 13, 'M') });
+
+  it('replaces the chosen level only, with its own look and song', () => {
+    const { worlds, replaced } = applyPublished(WORLDS, at('1-2', mine, '2027-01-01T10:00:00Z'));
+    expect(replaced).toEqual(['1-2']);
+    expect(worlds[0].levels[1]).toEqual({ name: mine.name, map: mine.map, theme: 'dark', song: 'shadow' });
+    expect(worlds[0].levels[0]).toBe(WORLDS[0].levels[0]);
+    expect(worlds.slice(1).map((w) => w.levels)).toEqual(WORLDS.slice(1).map((w) => w.levels));
+  });
+
+  it('uses the newest file, and can bring the original back', () => {
+    const first = at('1-2', mine, '2027-01-01T10:00:00Z');
+    const second = at('1-2', { ...mine, name: 'Second' }, '2027-01-02T09:00:00Z');
+    const back = at('1-2', 'original', '2027-01-03T09:00:00Z');
+    expect(applyPublished(WORLDS, { ...second, ...first }).worlds[0].levels[1].name).toBe('Second');
+    expect(applyPublished(WORLDS, { ...back, ...first, ...second })).toEqual({ worlds: WORLDS, replaced: [] });
+  });
+
+  it('keeps a boss in boss levels, and lets the story choose the final one', () => {
+    expect(slotProblem(mine, WORLDS[0].levels[3])).toContain('boss');
+    expect(applyPublished(WORLDS, at('1-4', mine, '2027-01-01T10:00:00Z')).replaced).toEqual([]);
+    const level = (key: string, boss: CustomLevel['boss']) => {
+      const [w, l] = key.split('-').map(Number);
+      return applyPublished(WORLDS, at(key, withBoss(boss), '2027-01-01T10:00:00Z')).worlds[w - 1].levels[l - 1];
+    };
+    expect(level('1-4', 'skelocto').boss).toBe('skelocto');
+    expect(level('2-4', 'tokiro')).toMatchObject({ boss: 'final', finalBoss: 'tokiro' });
+    expect(level('4-4', 'triangulo').boss).toBe('final');
+    expect(level('4-4', 'tokiro').finalBoss).toBeUndefined();
+  });
+
+  it('ignores files that are not levels', () => {
+    const files = { './published/1-1_20270101-100000.json': { map: 'x' }, './published/notes.json': {}, './published/9-9_20270101-100000.json': { original: true } };
+    expect(applyPublished(WORLDS, files)).toEqual({ worlds: WORLDS, replaced: [] });
+  });
+
+  it('fits every game level in a GitHub address', () => {
+    for (const { key } of COPYABLE) expect(publishAddress(key, copyGameLevel(key)!)).not.toBeNull();
+  });
+
+  it.each(Object.entries(PUBLISHED_FILES))('can read %s', (path, data) => {
+    const [, w, l] = /(\d)-(\d)_\d{8}-\d{6}\.json$/.exec(path)!;
+    const level = readPublished(data);
+    expect(level).not.toBeNull();
+    if (level !== 'original') expect(slotProblem(level!, WORLDS[Number(w) - 1].levels[Number(l) - 1])).toBeNull();
+  });
+
+  it('never counts more hedgehogs than a level holds', () => {
+    expect(countedFreed({ '1-1': 99, '9-9': 4 })).toEqual({ '1-1': hedgehogsIn(0, 0) });
   });
 });

@@ -9,8 +9,9 @@ import { PLAYER, Player } from '../entities/Player';
 import { ABILITIES, type AbilityId } from '../logic/abilities';
 import { starPolygon } from '../logic/polygon';
 import { parseLevel, type ParsedLevel, type SpawnKind, TILE, type TileKind } from '../logic/level';
-import { HEDGEHOGS_IN_GAME, WORLDS } from '../levels/index';
-import type { BossKind, LevelDef, WorldDef } from '../levels/types';
+import { countedFreed, HEDGEHOGS_IN_GAME, WORLDS } from '../levels/index';
+import type { SongId } from '../audio/songs';
+import type { BossKind, LevelDef, ThemeId, WorldDef } from '../levels/types';
 import { VILLAGE_WORLD } from '../levels/village';
 import { customWorld } from '../levels/custom';
 import type { CustomLevel } from '../logic/customLevel';
@@ -135,8 +136,7 @@ export class StageScene extends Phaser.Scene {
     this.training = !!data.training;
     this.custom = data.custom;
     this.customWorld = data.custom ? customWorld(data.custom) : null;
-    const customBoss = data.custom?.boss;
-    this.forcedFinalBoss = customBoss === 'daltorko' || customBoss === 'tokiro' ? customBoss : data.finalBoss;
+    this.forcedFinalBoss = data.finalBoss;
     this.worldIndex = Phaser.Math.Clamp(data.world ?? 0, 0, WORLDS.length - 1);
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, this.world.levels.length - 1);
     this.startAbility = data.ability ?? 'none';
@@ -150,6 +150,14 @@ export class StageScene extends Phaser.Scene {
 
   private get levelDef(): LevelDef {
     return this.world.levels[this.levelIndex];
+  }
+
+  private get theme(): ThemeId {
+    return this.levelDef.theme ?? this.world.theme;
+  }
+
+  private get song(): SongId {
+    return this.levelDef.song ?? this.world.song;
   }
 
   private get freed(): Freed {
@@ -178,7 +186,7 @@ export class StageScene extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, worldW, worldH + 200);
     // The top is closed too, so nobody flies over a tunnel's roof; the bottom stays open for falls.
     this.physics.world.setBoundsCollision(true, true, true, false);
-    drawBackground(this, worldW, worldH, this.world.theme);
+    drawBackground(this, worldW, worldH, this.theme);
 
     this.controls = new Controls(this);
     this.solids = this.physics.add.staticGroup();
@@ -207,12 +215,12 @@ export class StageScene extends Phaser.Scene {
     cam.setBounds(0, 0, worldW, worldH);
     cam.startFollow(this.player, true, 0.12, 0.12, 0, 40);
     cam.fadeIn(300);
-    if (this.world.theme === 'dark') {
+    if (this.theme === 'dark') {
       this.darkness = this.add.image(0, 0, 'darkness').setScrollFactor(0).setDepth(90);
       // In the dark, the boss and the shots glow so they can still be seen.
       (this.boss as BossBase | null)?.glowInDark(95);
     }
-    music.play(this.world.song);
+    music.play(this.song);
     this.input.keyboard?.on('keydown-M', () => music.toggleMute());
     // Esc opens a menu to resume or quit; while it is open, Enter or Q quits to the title.
     this.input.keyboard?.on('keydown-ESC', () => this.togglePause());
@@ -238,7 +246,7 @@ export class StageScene extends Phaser.Scene {
         continue;
       }
       let key: string;
-      const theme = this.world.theme;
+      const theme = this.theme;
       if (t.kind === 'ground') key = isGround(t.col, t.row - 1) ? `tile-dirt-${theme}` : `tile-grass-${theme}`;
       else if (t.kind === 'platform') key = `tile-platform-${theme}`;
       else key = `tile-${t.kind}`;
@@ -311,7 +319,7 @@ export class StageScene extends Phaser.Scene {
       case 'pentragon':
         return new Pentragon(this, cx, bottom - 30);
       case 'final':
-        return (this.forcedFinalBoss ?? finalBoss(this.freed, HEDGEHOGS_IN_GAME)) === 'tokiro'
+        return (this.forcedFinalBoss ?? this.levelDef.finalBoss ?? finalBoss(countedFreed(this.freed), HEDGEHOGS_IN_GAME)) === 'tokiro'
           ? new Tokiro(this, cx, bottom + 60)
           : new Daltorko(this, cx, bottom - 20);
       default:
@@ -440,7 +448,7 @@ export class StageScene extends Phaser.Scene {
         // in front of the next world's door (the village is door 0).
         if (next < this.world.levels.length) this.scene.restart({ world: this.worldIndex, level: next, ability, hp: this.player.hp });
         else if (this.worldIndex + 1 < WORLDS.length) this.scene.start('hub', { room: 'hub', at: this.worldIndex + 2 });
-        else this.scene.start('intro', { ending: this.savedTokiro ? 'tokiro' : 'daltorko', freed: totalFreed(this.registry.get('freed') ?? this.freed) });
+        else this.scene.start('intro', { ending: this.savedTokiro ? 'tokiro' : 'daltorko', freed: totalFreed(countedFreed(this.freed)) });
       }
       return;
     }
@@ -713,7 +721,7 @@ export class StageScene extends Phaser.Scene {
   }
 
   private onBossDefeated(): void {
-    music.play(this.world.song);
+    music.play(this.song);
     if (this.boss instanceof Tokiro) {
       // Beating Tokiro breaks Daltorko's spell: he is a hedgehog again.
       this.savedTokiro = true;
@@ -887,7 +895,7 @@ export class StageScene extends Phaser.Scene {
       title = this.savedTokiro ? 'Tokiro is saved!' : 'Daltorko is beaten!';
       story = this.savedTokiro
         ? 'You freed every hedgehog and broke the spell on Tokiro.\nPolygonia is safe!'
-        : `Daltorko is beaten, but Tokiro is still an armadillo...\nFree every hedgehog (${totalFreed(freed)} / ${HEDGEHOGS_IN_GAME}) to save him.`;
+        : `Daltorko is beaten, but Tokiro is still an armadillo...\nFree every hedgehog (${totalFreed(countedFreed(freed))} / ${HEDGEHOGS_IN_GAME}) to save him.`;
       next = `${press} for the ending`;
     }
     this.time.delayedCall(400, () => this.input.once('pointerdown', () => (this.tappedToGoOn = true)));
