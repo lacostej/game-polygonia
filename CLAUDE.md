@@ -50,6 +50,10 @@
   counts count as beaten). Play opens the intro the first time, then the hub. A clear goes to the next level
   keeping health (`StageData.hp`) and ability; after a world's boss, back to the hub at the next world's door.
   Entering from the hub or dying starts with full health. Pause and the village door go back to the hub.
+- **Power bubbles** (Jerome: powers without a monster): eight-sided pickups (`BUBBLES` in `level.ts`, letters
+  B K E Y Z A L) that give an ability on touch, next to the ability creatures, not instead of them. Like shards,
+  they do nothing while Kenshya holds an ability. They come back after 8 s, so nobody gets stuck at wood or a
+  cracked floor. Every level has one, with Fire before wood and Stone before cracked floors (a test checks).
 - **Training village** (`src/levels/village.ts`, `StageScene` with `{ training: true }`): creatures respawn
   after 4 s, `~` water tiles are not solid and allow fishing (Down + attack near the shore), `S` Sanoit
   villagers are decoration. The door returns to the title.

@@ -1,7 +1,8 @@
 /** Draws a level's map on a plain canvas, with the game's own pictures. */
 import { SKIES, THEMES } from '../art';
 import type { Drawing } from '../logic/customLevel';
-import { TILE } from '../logic/level';
+import { ABILITIES } from '../logic/abilities';
+import { BUBBLES, SPAWN_CHARS, TILE } from '../logic/level';
 import { textureFor } from './palette';
 
 export type ImageSource = (key: string) => HTMLCanvasElement;
@@ -91,6 +92,10 @@ export function drawOverview(canvas: HTMLCanvasElement, { map, theme }: Drawing)
     '#': THEMES[theme].dirt, '=': THEMES[theme].platform, W: '#8d5a2b', C: '#9e9e9e', '~': '#4fc3f7',
     P: '#ffd740', D: '#ffca28', h: '#9c6b43', F: '#e53935', S: '#7cb342',
   };
+  for (const [ch, kind] of Object.entries(SPAWN_CHARS)) {
+    const ability = BUBBLES[kind];
+    if (ability) colors[ch] = css(ABILITIES[ability].color);
+  }
   map.forEach((line, r) =>
     [...line].forEach((ch, c) => {
       if (ch === '.') return;

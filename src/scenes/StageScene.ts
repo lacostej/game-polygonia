@@ -8,7 +8,7 @@ import { BossBase, Daltorko, Enemy, type EnemyKind, Pentragon, Skelocto, Tokiro,
 import { PLAYER, Player } from '../entities/Player';
 import { ABILITIES, type AbilityId } from '../logic/abilities';
 import { starPolygon } from '../logic/polygon';
-import { parseLevel, type ParsedLevel, type SpawnKind, TILE, type TileKind } from '../logic/level';
+import { BUBBLES, parseLevel, type ParsedLevel, type SpawnKind, TILE, type TileKind } from '../logic/level';
 import { HEDGEHOGS_IN_GAME, WORLDS } from '../levels/index';
 import type { BossKind, LevelDef, WorldDef } from '../levels/types';
 import { VILLAGE_WORLD } from '../levels/village';
@@ -46,6 +46,8 @@ const ENEMY_SPAWNS: Partial<Record<SpawnKind, { kind: EnemyKind; corrupted: bool
 };
 
 const SHARD_LIFETIME_MS = 6000;
+/** A power bubble comes back after this long, so nobody gets stuck at a wooden wall or cracked floor. */
+const BUBBLE_RETURN_MS = 8000;
 
 /** What a stage starts with: which level, and the ability carried over from the last one. */
 export interface StageData {
@@ -272,8 +274,13 @@ export class StageScene extends Phaser.Scene {
     for (const s of this.level.spawns) {
       const cx = s.col * TILE + TILE / 2;
       const bottom = (s.row + 1) * TILE;
+      const bubble = BUBBLES[s.kind];
       if (ENEMY_SPAWNS[s.kind]) {
         this.spawnEnemy(s);
+      } else if (bubble) {
+        const b = this.pickups.create(cx, bottom - 22, `bubble-${bubble}`) as Phaser.Physics.Arcade.Image;
+        b.setData('kind', 'bubble').setData('ability', bubble).setDepth(7);
+        this.tweens.add({ targets: b, y: b.y - 6, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.InOut' });
       } else if (s.kind === 'sanoit') {
         // Friendly villagers stroll back and forth.
         const v = this.add.image(cx, bottom - 23, 'sanoit').setDepth(5);
@@ -681,12 +688,29 @@ export class StageScene extends Phaser.Scene {
   }
 
   private tryAbsorb(s: Shard): void {
-    if (this.time.now < s.pickupAt || !this.player.abilities.absorb(s.ability)) return;
-    this.burst(s.x, s.y, 14, ABILITIES[s.ability].color);
-    s.destroy();
+    if (this.time.now >= s.pickupAt && this.takeAbility(s.ability, s.x, s.y)) s.destroy();
+  }
+
+  /** Gives Kenshya an ability found at a place. False if he already holds one. */
+  private takeAbility(ability: AbilityId, x: number, y: number): boolean {
+    if (!this.player.abilities.absorb(ability)) return false;
+    const { name, color } = ABILITIES[ability];
+    this.burst(x, y, 14, color);
     this.player.refreshLook();
-    this.banner(`${ABILITIES[s.ability].name}!`, ABILITIES[s.ability].color);
+    this.banner(`${name}!`, color);
     this.updateHud();
+    return true;
+  }
+
+  /** The bubble pops when it gives its power, and comes back a little later. */
+  private popBubble(b: Phaser.Physics.Arcade.Image): void {
+    if (!this.takeAbility(b.getData('ability') as AbilityId, b.x, b.y)) return;
+    b.disableBody(true, true);
+    this.time.delayedCall(BUBBLE_RETURN_MS, () => {
+      b.enableBody(false, 0, 0, true, true);
+      b.setScale(0);
+      this.tweens.add({ targets: b, scale: 1, duration: 300, ease: 'Back.Out' });
+    });
   }
 
   onEnemyDefeated(e: Enemy): void {
@@ -767,6 +791,10 @@ export class StageScene extends Phaser.Scene {
 
   private onPickup(obj: Phaser.Physics.Arcade.Image): void {
     const kind = obj.getData('kind') as string;
+    if (kind === 'bubble') {
+      this.popBubble(obj);
+      return;
+    }
     if (kind === 'food') {
       this.player.heal(2);
       this.burst(obj.x, obj.y, 8, 0xe53935);
