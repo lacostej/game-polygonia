@@ -26,6 +26,7 @@ export const STYLE = `
 #editor[hidden], #editor [hidden] { display: none !important; }
 #editor button, #editor select, #editor input, #editor textarea { font: inherit; border: 0; box-sizing: border-box; }
 #editor button, #editor select { min-height: 38px; padding: 6px 12px; background: #4a4674; color: #fff; cursor: pointer; white-space: nowrap; }
+#editor a.main { display: inline-flex; align-items: center; min-height: 38px; padding: 6px 12px; box-sizing: border-box; background: #ffca28; color: #1d1b33; font-weight: bold; text-decoration: none; }
 #editor button:hover { background: #5d5891; }
 #editor button:disabled { opacity: 0.35; cursor: default; }
 #editor button:focus-visible, #editor select:focus-visible, #editor input:focus-visible { outline: 3px solid #4fc3f7; outline-offset: -1px; }

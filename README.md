@@ -102,7 +102,12 @@ tests/                  Vitest unit tests for src/logic and the level maps
 - notes at the top left point out problems, such as a missing door or a hedgehog that looks too far to reach.
 
 Every change is saved in this browser (`localStorage`). **Share** makes a link that holds the whole level: whoever
-opens it gets their own copy. My levels are separate from the game's levels and do not count for its progress.
+opens it gets their own copy. Trying a level from the editor does not count for the game's progress.
+
+**Put in the game** makes a level take the place of a game level, for everyone who plays. It opens GitHub's "new
+file" page filled in; press "Commit changes" and the site updates a few minutes later. People who cannot write to this
+repository can propose the file as a pull request instead. Boss levels need a boss. "Bring the original back", at the
+bottom of My levels, undoes it the same way. The files are in `src/levels/published/`.
 
 ## Editing the game's levels
 
