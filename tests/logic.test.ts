@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { regularPolygon, starPolygon } from '../src/logic/polygon';
-import { AbilityState } from '../src/logic/abilities';
-import { joinSegments, LevelError, parseLevel } from '../src/logic/level';
+import { ABILITIES, AbilityState } from '../src/logic/abilities';
+import { BUBBLES, joinSegments, LevelError, parseLevel } from '../src/logic/level';
 import { CheatCode, KonamiCode } from '../src/logic/cheat';
 import { joystickKeys } from '../src/logic/joystick';
 import { BOSS_ORDER, BOSS_TUNING, pick } from '../src/logic/bosses';
@@ -147,6 +147,16 @@ describe.each(WORLDS.map((w, i) => [i + 1, w] as const))('World %i', (_n, world)
     const spawnCol = (kind: string) => firstCol((c) => lvl.spawns.some((s) => s.col === c && s.kind === kind));
     if (tileCol('wood') < Infinity) expect(spawnCol('braise')).toBeLessThan(tileCol('wood'));
     if (tileCol('cracked') < Infinity) expect(Math.min(spawnCol('roc'), spawnCol('corruptRoc'))).toBeLessThan(tileCol('cracked'));
+  });
+
+  it.each(world.levels.map((l) => l.name))('%s has a power bubble, with Fire before wood and Stone before cracked floors', (name) => {
+    const { lvl } = levels.find((l) => l.def.name === name)!;
+    expect(lvl.spawns.some((s) => BUBBLES[s.kind])).toBe(true);
+    for (const [tile, bubble] of [['wood', 'bubbleFire'], ['cracked', 'bubbleStone']]) {
+      const walls = lvl.tiles.filter((t) => t.kind === tile).map((t) => t.col);
+      const bubbles = lvl.spawns.filter((s) => s.kind === bubble).map((s) => s.col);
+      if (walls.length) expect(Math.min(...bubbles)).toBeLessThan(Math.min(...walls));
+    }
   });
 
   it('offers each ability enemy somewhere in the world', () => {
@@ -366,6 +376,20 @@ describe('Safe starts', () => {
     const lvl = parseMap(map);
     const near = lvl.spawns.filter((s) => monsters.has(s.kind) && Math.abs(s.col - lvl.start.col) <= SAFE_START_COLS);
     expect(near).toEqual([]);
+  });
+});
+
+describe('Power bubbles', () => {
+  it('exist for every ability, and the village has one of each', () => {
+    const all = Object.keys(ABILITIES).filter((id) => id !== 'none').sort();
+    expect(Object.values(BUBBLES).sort()).toEqual(all);
+    expect(parseMap(VILLAGE.map).spawns.flatMap((s) => BUBBLES[s.kind] ?? []).sort()).toEqual(all);
+  });
+
+  it.each(WORLDS.flatMap((w) => w.levels.map((l) => [l.name, l.map] as const)))('can all be reached in %s', (_n, m) => {
+    const lvl = parseMap(m);
+    const reached = reachableFrom(m, lvl.start)!;
+    expect(lvl.spawns.filter((s) => BUBBLES[s.kind] && !reached(s))).toEqual([]);
   });
 });
 

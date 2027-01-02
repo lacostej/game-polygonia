@@ -7,6 +7,8 @@
  *         w Wobbit   f Flapgon    g Bing (Warrior)   r Roc (Stone)   e Braise (Fire)
  *         y Yata (Ice)   z Foudre (Spark)   a Aero (Tornado)   l Feuillou (Leaf)
  *         ^ Spikey   G corrupted Bing   R corrupted Roc   M boss (Triangulo)
+ *         Power bubbles (an ability without a creature): B Warrior   K Stone   E Fire   Y Ice   Z Spark
+ *         A Tornado   L Leaf
  * Creature designs and names are Maxime's.
  */
 import { GROUND, SKY } from './segments';
@@ -18,7 +20,7 @@ const start = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
   '....................F.........',
   '..................====........',
-  SKY,
+  '..........B...................',
   SKY,
   '...P...........w..............',
   GROUND, GROUND, GROUND,
@@ -53,10 +55,9 @@ const fire = [
 const woodAlcove = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY,
   '..........f...................',
-  SKY,
-  SKY,
+  SKY, SKY,
   '..................###########.',
-  '..................W.........#.',
+  '.............E....W.........#.',
   '..................W.........#.',
   '......w...........W..F..h...#.',
   GROUND, GROUND, GROUND,
@@ -66,7 +67,7 @@ const woodAlcove = [
 const crackedFloor = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
   '...................w..........',
-  '........#####CCC#######.......',
+  '....K...#####CCC#######.......',
   '........##.........####.......',
   '....r...##..F...h..####.......',
   GROUND, GROUND, GROUND,
@@ -97,7 +98,8 @@ const end1 = [
 
 /** Start: a Roc to copy Stone from. */
 const stepsStart = [
-  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '....................L.........',
   '...................===........',
   SKY,
   '..........F...................',
@@ -121,7 +123,7 @@ const highHedgehog = [
 const woodBox = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
   '...................##########.',
-  '########...........W........#.',
+  '########.......E...W........#.',
   '########...........W........#.',
   '########.....e.....W.....h..#.',
   GROUND, GROUND, GROUND,
@@ -131,7 +133,7 @@ const woodBox = [
 const crackedRoom = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
   '.....................z........',
-  '........######CCCC######......',
+  '....K...######CCCC######......',
   '........###..........###......',
   '...r....###...F..h...###......',
   GROUND, GROUND, GROUND,
@@ -147,10 +149,10 @@ const end2 = [
 
 /** Start: a Bing to copy Warrior from. */
 const passStart = [
-  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
+  '...............Z..............',
   '..............====............',
-  SKY,
-  SKY,
+  SKY, SKY,
   '..P...........g...............',
   GROUND, GROUND, GROUND,
 ];
@@ -187,7 +189,7 @@ const woodCrate = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
   '........z.................f...',
   SKY, SKY,
-  '..............WWW.............',
+  '..........E...WWW.............',
   '..............WhW.............',
   '.....y........WWW.......r.....',
   GROUND, GROUND, GROUND,
@@ -196,7 +198,7 @@ const woodCrate = [
 /** A hedgehog under a cracked floor (Stone), then the goal door. */
 const passEnd = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY, SKY,
-  '....######CCC######...........',
+  '.K..######CCC######...........',
   '....###.........###...........',
   '.l..###..h..F...###......D....',
   GROUND, GROUND, GROUND,
@@ -209,7 +211,9 @@ const bossApproach = [
   SKY, SKY, SKY, SKY, SKY, SKY, SKY,
   '.....................h........',
   '....................===.......',
-  SKY, SKY, SKY, SKY,
+  SKY, SKY,
+  '......A.......................',
+  SKY,
   '.P..........g.y.e.l......r.a..',
   GROUND, GROUND, GROUND,
 ];
