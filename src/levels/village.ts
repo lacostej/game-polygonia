@@ -7,10 +7,11 @@ import { joinSegments } from '../logic/level';
 import { seg } from './segments';
 import type { LevelDef, WorldDef } from './types';
 
-/** The village square, with Sanoit villagers. */
+/** The village square, with Sanoit villagers and one power bubble of each kind. */
 const square = seg({
-  10: '..............====............',
   9: '...............F..............',
+  10: '..............====............',
+  11: '......B..K..E..Y..Z..A..L.....',
   13: '...P.....S..........S.........',
 });
 

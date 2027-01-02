@@ -5,7 +5,7 @@
  */
 import type { ThemeId } from '../levels/types';
 import { SAFE_START_COLS } from './difficulty';
-import { type Cell, parseLevel, SPAWN_CHARS, type SpawnKind, TILE_CHARS } from './level';
+import { BUBBLES, type Cell, parseLevel, SPAWN_CHARS, type SpawnKind, TILE_CHARS } from './level';
 import { reachableFrom, standable } from './reach';
 
 export const LEVEL_ROWS = 17;
@@ -152,7 +152,7 @@ export interface Problem {
   at?: Cell;
 }
 
-const HARMLESS: ReadonlySet<SpawnKind> = new Set(['food', 'hedgehog', 'sanoit']);
+const HARMLESS: ReadonlySet<SpawnKind> = new Set<SpawnKind>(['food', 'hedgehog', 'sanoit', ...(Object.keys(BUBBLES) as SpawnKind[])]);
 
 export function findProblems(map: string[]): Problem[] {
   const all = map.join('');
@@ -176,8 +176,8 @@ export function findProblems(map: string[]): Problem[] {
     const at = level.tiles.find((t) => t.kind === tile);
     if (at && ![...givers].some((g) => all.includes(g))) problems.push({ blocking: false, text, at });
   };
-  needs('wood', 'e', 'Wood only burns with Fire: add a Braise.');
-  needs('cracked', 'rR', 'Cracked floor only breaks with Stone: add a Roc.');
+  needs('wood', 'eE', 'Wood only burns with Fire: add a Braise or a Fire bubble.');
+  needs('cracked', 'rRK', 'Cracked floor only breaks with Stone: add a Roc or a Stone bubble.');
   return problems;
 }
 

@@ -33,6 +33,18 @@ export const PALETTE: { title: string; items: PaletteItem[] }[] = [
     ],
   },
   {
+    title: 'Power bubbles',
+    items: [
+      { ch: 'B', label: 'Warrior', texture: 'bubble-warrior' },
+      { ch: 'K', label: 'Stone', texture: 'bubble-stone' },
+      { ch: 'E', label: 'Fire', texture: 'bubble-fire' },
+      { ch: 'Y', label: 'Ice', texture: 'bubble-ice' },
+      { ch: 'Z', label: 'Spark', texture: 'bubble-spark' },
+      { ch: 'A', label: 'Tornado', texture: 'bubble-tornado' },
+      { ch: 'L', label: 'Leaf', texture: 'bubble-leaf' },
+    ],
+  },
+  {
     title: 'Creatures',
     items: [
       { ch: 'w', label: 'Trisso', texture: 'enemy-wobbit' },

@@ -13,6 +13,9 @@ free per level. The full game is planned in Godot later.
 | 3 Dragon Dusk | sunset | Pentragon, the dragon |
 | 4 Shadow Realm | very dark, light only around Kenshya | Daltorko, or Tokiro the armadillo if every hedgehog was freed |
 
+Abilities come from beaten creatures or from **power bubbles** floating in every level: touch one to take its
+power (drop the one you hold first). A popped bubble comes back after 8 seconds.
+
 Hedgehog progress is saved in the browser (`localStorage`).
 
 The title menu also opens **Kenshya's village**, a training ground: every ability creature comes back after

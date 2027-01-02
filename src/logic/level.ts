@@ -1,4 +1,5 @@
 /** Turns the text maps in levels/ into tiles and spawn points. */
+import type { AbilityId } from './abilities';
 
 export const TILE = 32;
 
@@ -20,7 +21,14 @@ export type SpawnKind =
   | 'boss'
   | 'food'
   | 'hedgehog'
-  | 'sanoit';
+  | 'sanoit'
+  | 'bubbleWarrior'
+  | 'bubbleStone'
+  | 'bubbleFire'
+  | 'bubbleIce'
+  | 'bubbleSpark'
+  | 'bubbleTornado'
+  | 'bubbleLeaf';
 
 export const TILE_CHARS: Record<string, TileKind> = {
   '#': 'ground',
@@ -47,6 +55,24 @@ export const SPAWN_CHARS: Record<string, SpawnKind> = {
   F: 'food',
   h: 'hedgehog',
   S: 'sanoit',
+  B: 'bubbleWarrior',
+  K: 'bubbleStone',
+  E: 'bubbleFire',
+  Y: 'bubbleIce',
+  Z: 'bubbleSpark',
+  A: 'bubbleTornado',
+  L: 'bubbleLeaf',
+};
+
+/** Power bubbles: floating pickups that give an ability without beating a creature. */
+export const BUBBLES: Partial<Record<SpawnKind, AbilityId>> = {
+  bubbleWarrior: 'warrior',
+  bubbleStone: 'stone',
+  bubbleFire: 'fire',
+  bubbleIce: 'ice',
+  bubbleSpark: 'spark',
+  bubbleTornado: 'tornado',
+  bubbleLeaf: 'leaf',
 };
 
 export interface Cell {

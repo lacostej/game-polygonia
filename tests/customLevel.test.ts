@@ -89,6 +89,8 @@ describe('checking a custom level', () => {
     expect(texts(place(map, 6, 13, 'w'))).toContain('close to the start');
     expect(texts(place(map, 30, 13, 'W'))).toContain('Braise');
     expect(texts(place(map, 30, 13, 'C'))).toContain('Roc');
+    expect(texts(place(place(map, 30, 13, 'W'), 6, 11, 'E'))).toBe('');
+    expect(texts(place(place(map, 30, 13, 'C'), 6, 11, 'K'))).toBe('');
     expect(texts(fillBox(map, { col: 20, row: 14 }, { col: 40, row: 16 }, '.'))).toContain('door looks too far');
     expect(texts(place(map, 30, 1, 'h'))).toContain('hedgehog looks too far');
     expect(texts(fillBox(map, { col: 0, row: 14 }, { col: 5, row: 16 }, '.'))).toContain('above a hole');

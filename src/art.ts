@@ -415,6 +415,18 @@ export function buildTextures(scene: Phaser.Scene): void {
     });
   }
 
+  // Power bubbles: an eight-sided bubble (circles are for corruption) with the ability symbol inside.
+  for (const { id, color } of Object.values(ABILITIES)) {
+    if (id === 'none') continue;
+    make(scene, `bubble-${id}`, 44, 44, (ctx) => {
+      const [r, g, b] = [color >> 16, (color >> 8) & 255, color & 255];
+      poly(ctx, regularPolygon(8, 21, 22, 22, Math.PI / 8), `rgba(${r},${g},${b},0.4)`, '#ffffff', 3);
+      abilityIcon(ctx, id, 22, 23, 10);
+      // A glint along the top left edge.
+      poly(ctx, [{ x: 7, y: 18 }, { x: 16, y: 8 }, { x: 20, y: 8 }, { x: 10, y: 19 }], 'rgba(255,255,255,0.9)', null);
+    });
+  }
+
   // Projectiles and effects.
   make(scene, 'flame', 20, 16, (ctx) => {
     poly(ctx, [{ x: 0, y: 2 }, { x: 20, y: 8 }, { x: 0, y: 14 }], '#ff8a3d', '#ffd54f');
